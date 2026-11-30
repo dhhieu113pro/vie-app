@@ -8,7 +8,7 @@ The standalone Flutter app for Vie. It uses the
 ## Android
 
 For a source build, use Linux x64 with the Android SDK and NDK
-27.2.12479018, Rust with the `aarch64-linux-android` target, CMake and
+28.2.13676358, Rust with the `aarch64-linux-android` target, CMake and
 libclang. Set `ANDROID_NDK_HOME` to the NDK directory.
 
 ```sh
@@ -26,6 +26,31 @@ gh run download 46381525707 -R dhhieu113pro/vie -n vie-aarch64-linux-android -D 
 scripts/prepare-vie.sh android "$native"
 flutter build apk --debug --target-platform android-arm64
 ```
+
+### Google Play bundle
+
+Build the native runtime from source with the NDK version above. The older
+prebuilt Android artifact linked above is for debug builds. To sign with your
+Play upload key, create the ignored file `android/key.properties`:
+
+```properties
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=your-store-password
+keyAlias=your-upload-key-alias
+keyPassword=your-key-password
+```
+
+```sh
+scripts/prepare-vie.sh android
+flutter build appbundle --release --target-platform android-arm64
+bundle=build/app/outputs/bundle/release/app-release.aab
+bash scripts/check-android-bundle.sh "$bundle"
+jarsigner -verify "$bundle"
+```
+
+The bundle check requires `unzip` and `readelf`. Confirm that `jarsigner` reports
+the bundle as verified before uploading it to Play Console. Release bundles
+are unsigned when `android/key.properties` is absent, including in CI.
 
 ## iOS
 
@@ -78,8 +103,8 @@ scripts/prepare-vie.sh ios-simulator "$native"
 ```
 
 For an iPhone build, choose `vie-ios-device-runtime` and `ios-device`.
-Open Vie and install an engine through its setup screen to generate
-speech. Existing Android installs keep their application ID and data.
+Open Vie and install an engine through its setup screen to generate speech.
+Android packages with ID `com.dhhieu113pro.vie_app` have their own app data.
 
 ## Checks
 

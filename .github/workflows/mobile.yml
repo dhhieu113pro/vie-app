@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   android:
-    name: Android ARM64 APK
+    name: Android ARM64 packages
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -31,22 +31,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libclang-dev cmake
-          sdkmanager 'ndk;27.2.12479018'
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sdkmanager 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - run: scripts/prepare-vie.sh android
       - run: flutter build apk --debug --no-pub --target-platform android-arm64
-      - name: Check the packaged runtime
-        run: |
-          python3 - <<'PY'
-          from zipfile import ZipFile
-          with ZipFile('build/app/outputs/flutter-apk/app-debug.apk') as apk:
-              for library in ('libvieffi.so', 'libonnxruntime.so', 'libsea_g2p_rs.so', 'libc++_shared.so'):
-                  assert apk.getinfo('lib/arm64-v8a/' + library).file_size > 0
-          PY
+      - run: flutter build appbundle --release --no-pub --target-platform android-arm64
+      - run: bash scripts/check-android-bundle.sh build/app/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         with:
           name: vie-app-android-arm64-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vie-app-android-arm64-unsigned
+          path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
   ios:
