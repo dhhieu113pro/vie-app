@@ -247,6 +247,15 @@ class AppStrings {
       : 'Recording · $elapsed / $limit s';
   String get voiceAndReader => _t('voiceAndReader');
   String get voicePicker => _t('voicePicker');
+  String get tabVoices => _t('tabVoices');
+  String get voiceBrowseTab => _t('voiceBrowseTab');
+  String get voiceSearchTab => _t('voiceSearchTab');
+  String get voiceFiltersTab => _t('voiceFiltersTab');
+  String get voiceSelect => _t('voiceSelect');
+  String get voicePreview => _t('voicePreview');
+  String get voiceStopPreview => _t('voiceStopPreview');
+  String get voiceLoadingPreview => _t('voiceLoadingPreview');
+  String get voicePreviewFailed => _t('voicePreviewFailed');
   String get voiceFilterAll => _t('voiceFilterAll');
   String get voiceFilterFemale => _t('voiceFilterFemale');
   String get voiceFilterMale => _t('voiceFilterMale');
@@ -262,8 +271,6 @@ class AppStrings {
     return count == 1 ? '1 installed voice' : '$count installed voices';
   }
 
-  String get voiceListTitle => _t('voiceListTitle');
-  String get voiceListSubtitle => _t('voiceListSubtitle');
   String get generalSettings => _t('generalSettings');
   String get languageGroup => _t('languageGroup');
   String get appearanceGroup => _t('appearanceGroup');
@@ -521,6 +528,15 @@ const Map<String, String> _enStrings = {
   'recordSampleReady': 'Recording ready',
   'voiceAndReader': 'Voices & reader',
   'voicePicker': 'AI voices',
+  'tabVoices': 'Voices',
+  'voiceBrowseTab': 'Browse',
+  'voiceSearchTab': 'Search',
+  'voiceFiltersTab': 'Filters',
+  'voiceSelect': 'Select',
+  'voicePreview': 'Play sample',
+  'voiceStopPreview': 'Stop sample',
+  'voiceLoadingPreview': 'Preparing sample',
+  'voicePreviewFailed': 'Could not play the voice sample.',
   'voiceFilterAll': 'All voices',
   'voiceFilterFemale': 'Female',
   'voiceFilterMale': 'Male',
@@ -531,8 +547,6 @@ const Map<String, String> _enStrings = {
   'noVoices': 'No installed voices',
   'noMatchingVoices': 'No matching voices',
   'selectedVoice': 'Selected voice',
-  'voiceListTitle': 'Voice list',
-  'voiceListSubtitle': 'Choose from voices installed in your speech engine',
   'generalSettings': 'General',
   'languageGroup': 'Language',
   'appearanceGroup': 'Appearance',
@@ -793,6 +807,15 @@ const Map<String, String> _viStrings = {
   'recordSampleReady': 'Bản thu đã sẵn sàng',
   'voiceAndReader': 'Giọng đọc & Trình đọc',
   'voicePicker': 'Giọng đọc AI',
+  'tabVoices': 'Giọng đọc',
+  'voiceBrowseTab': 'Duyệt',
+  'voiceSearchTab': 'Tìm kiếm',
+  'voiceFiltersTab': 'Bộ lọc',
+  'voiceSelect': 'Chọn giọng',
+  'voicePreview': 'Nghe thử',
+  'voiceStopPreview': 'Dừng nghe thử',
+  'voiceLoadingPreview': 'Đang tạo giọng mẫu',
+  'voicePreviewFailed': 'Không phát được giọng mẫu.',
   'voiceFilterAll': 'Tất cả',
   'voiceFilterFemale': 'Nữ',
   'voiceFilterMale': 'Nam',
@@ -803,8 +826,6 @@ const Map<String, String> _viStrings = {
   'noVoices': 'Chưa có giọng đọc đã cài đặt',
   'noMatchingVoices': 'Không tìm thấy giọng đọc phù hợp',
   'selectedVoice': 'Giọng đang dùng',
-  'voiceListTitle': 'Danh sách giọng đọc',
-  'voiceListSubtitle': 'Chọn một giọng đã cài đặt trong bộ đọc',
   'generalSettings': 'Cài đặt chung',
   'languageGroup': 'Ngôn ngữ',
   'appearanceGroup': 'Giao diện',

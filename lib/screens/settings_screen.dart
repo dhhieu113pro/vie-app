@@ -17,7 +17,6 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.localeController,
     required this.themeModeController,
-    this.onOpenVoices,
     this.onOpenEngines,
     this.onOpenVoiceClone,
     this.onOpenWelcome,
@@ -28,7 +27,6 @@ class SettingsScreen extends StatelessWidget {
 
   final LocaleController localeController;
   final ThemeModeController themeModeController;
-  final VoidCallback? onOpenVoices;
   final VoidCallback? onOpenEngines;
   final VoidCallback? onOpenVoiceClone;
   final VoidCallback? onOpenWelcome;
@@ -50,6 +48,11 @@ class SettingsScreen extends StatelessWidget {
       final readerBuffer = engine == null || engine.isVieNeu
           ? bufferSettings
           : null;
+      final showReaderSettings =
+          onOpenEngines != null ||
+          onOpenVoiceClone != null ||
+          playback != null ||
+          readerBuffer != null;
       return ColoredBox(
         color: theme.scaffoldBackgroundColor,
         child: ListView(
@@ -57,86 +60,77 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Text(s.settingsTitle, style: theme.textTheme.headlineLarge),
             const SizedBox(height: 16),
-            _GroupLabel(s.voiceAndReader),
-            _SettingsGroup([
-              if (onOpenEngines != null)
-                _SettingRow(
-                  key: const Key('settings-engines'),
-                  icon: Icons.memory,
-                  title: s.activeEngine,
-                  subtitle: playback?.isSwitchingEngine == true
-                      ? s.switchingEngine
-                      : engine?.label ?? s.engineList,
-                  onTap: playback?.isSwitchingEngine == true
-                      ? null
-                      : onOpenEngines,
-                ),
-              _SettingRow(
-                key: const Key('settings-voices'),
-                icon: Icons.graphic_eq,
-                title: s.voiceListTitle,
-                subtitle: engine == null
-                    ? s.voiceListSubtitle
-                    : '${s.activeEngine} · ${engine.label}',
-                onTap: playback?.isSwitchingEngine == true
-                    ? null
-                    : onOpenVoices,
-              ),
-              if (onOpenVoiceClone != null)
-                _SettingRow(
-                  key: const Key('settings-voice-clone'),
-                  icon: Icons.mic,
-                  title: s.myVoices,
-                  subtitle: s.myVoicesSubtitle,
-                  onTap: onOpenVoiceClone,
-                ),
-              if (playback case final player?)
-                _SettingRow(
-                  icon: Icons.timer_outlined,
-                  title: s.settingsParagraphPause,
-                  trailing: DropdownButton<int>(
-                    key: const Key('settings-paragraph-pause'),
-                    value: player.paragraphPauseSeconds,
-                    underline: const SizedBox.shrink(),
-                    items: [
-                      for (final seconds
-                          in PlaybackController.paragraphPauseOptions)
-                        DropdownMenuItem(
-                          value: seconds,
-                          child: Text('$seconds s'),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) player.setParagraphPause(value);
-                    },
+            if (showReaderSettings) ...[
+              _GroupLabel(s.voiceAndReader),
+              _SettingsGroup([
+                if (onOpenEngines != null)
+                  _SettingRow(
+                    key: const Key('settings-engines'),
+                    icon: Icons.memory,
+                    title: s.activeEngine,
+                    subtitle: playback?.isSwitchingEngine == true
+                        ? s.switchingEngine
+                        : engine?.label ?? s.engineList,
+                    onTap: playback?.isSwitchingEngine == true
+                        ? null
+                        : onOpenEngines,
                   ),
-                ),
-              if (readerBuffer case final buffer?)
-                _SettingRow(
-                  icon: Icons.layers_outlined,
-                  title: s.playbackBuffer,
-                  subtitle: s.playbackBufferSubtitle,
-                  trailing: ValueListenableBuilder<int>(
-                    valueListenable: buffer,
-                    builder: (context, selected, _) => DropdownButton<int>(
-                      key: const Key('settings-playback-buffer'),
-                      value: selected,
+                if (onOpenVoiceClone != null)
+                  _SettingRow(
+                    key: const Key('settings-voice-clone'),
+                    icon: Icons.mic,
+                    title: s.myVoices,
+                    subtitle: s.myVoicesSubtitle,
+                    onTap: onOpenVoiceClone,
+                  ),
+                if (playback case final player?)
+                  _SettingRow(
+                    icon: Icons.timer_outlined,
+                    title: s.settingsParagraphPause,
+                    trailing: DropdownButton<int>(
+                      key: const Key('settings-paragraph-pause'),
+                      value: player.paragraphPauseSeconds,
                       underline: const SizedBox.shrink(),
                       items: [
-                        for (final sections in PlaybackBuffer.options)
+                        for (final seconds
+                            in PlaybackController.paragraphPauseOptions)
                           DropdownMenuItem(
-                            value: sections,
-                            child: Text('$sections'),
+                            value: seconds,
+                            child: Text('$seconds s'),
                           ),
                       ],
                       onChanged: (value) {
-                        if (value != null) buffer.setSections(value);
+                        if (value != null) player.setParagraphPause(value);
                       },
                     ),
                   ),
-                ),
-            ]),
-            const SizedBox(height: 24),
+                if (readerBuffer case final buffer?)
+                  _SettingRow(
+                    icon: Icons.layers_outlined,
+                    title: s.playbackBuffer,
+                    subtitle: s.playbackBufferSubtitle,
+                    trailing: ValueListenableBuilder<int>(
+                      valueListenable: buffer,
+                      builder: (context, selected, _) => DropdownButton<int>(
+                        key: const Key('settings-playback-buffer'),
+                        value: selected,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final sections in PlaybackBuffer.options)
+                            DropdownMenuItem(
+                              value: sections,
+                              child: Text('$sections'),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) buffer.setSections(value);
+                        },
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 24),
+            ],
             _GroupLabel(s.generalSettings),
             _SettingsGroup([
               _SettingRow(

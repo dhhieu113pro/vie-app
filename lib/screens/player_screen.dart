@@ -9,6 +9,7 @@ import 'package:vie_app/widgets/audio_export_dialog.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
+import 'package:vie_app/widgets/voice_avatar.dart';
 
 /// Stitch "Text Reader - Active Playback" as a full-screen, minimizable player.
 class PlayerScreen extends StatelessWidget {
@@ -151,7 +152,11 @@ class PlayerScreen extends StatelessWidget {
         child: OutlinedButton.icon(
           key: const Key('player-voice'),
           onPressed: playback?.isSwitchingEngine == true ? null : onOpenVoices,
-          icon: const Icon(Icons.record_voice_over_outlined),
+          icon: VoiceAvatar(
+            file: playback?.voiceAvatarFile,
+            asset: playback?.voiceAvatarAsset,
+            radius: 14,
+          ),
           label: Text(
             playback?.voiceDisplayName.isNotEmpty == true
                 ? playback!.voiceDisplayName

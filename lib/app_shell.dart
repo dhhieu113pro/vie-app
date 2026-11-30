@@ -535,19 +535,61 @@ class _AppShellState extends State<AppShell> {
     if (playback?.isSwitchingEngine == true) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => VoiceListScreen(
-          locale: widget.localeController.value,
-          selectedVoiceId: playback?.selectedVoiceId,
-          engineLabel: playback?.readerEngine?.label,
-          loadVoices: widget.loadVoices,
-          onSelectVoice: playback == null
-              ? null
-              : (id, name) {
-                  playback.setVoice(id: id, name: name);
-                  Navigator.of(context).pop();
-                },
-        ),
+        builder: (context) =>
+            _voicePicker(onSelected: () => Navigator.of(context).pop()),
       ),
+    );
+  }
+
+  Widget _voicePicker({VoidCallback? onSelected}) {
+    final playback = widget.playback;
+    return ListenableBuilder(
+      listenable: Listenable.merge([playback]),
+      builder: (_, _) {
+        final engine = playback?.readerEngine;
+        return VoiceListScreen(
+          key: ValueKey(engine),
+          locale: widget.localeController.value,
+          showBack: onSelected != null,
+          selectedVoiceId: playback?.selectedVoiceId,
+          engine: engine,
+          isSwitchingEngine: playback?.isSwitchingEngine ?? false,
+          onSelectEngine: playback?.loadReaderEngine == null
+              ? null
+              : _selectReaderEngine,
+          loadVoices: widget.loadVoices,
+          loadPreview: playback == null || playback.isSwitchingEngine
+              ? null
+              : (voice) async {
+                  final language = engine?.languageFor(voice.id) ?? 'vi';
+                  final sample = language == 'vi'
+                      ? 'Xin chào! Đây là giọng đọc mẫu của tôi.'
+                      : 'Hello! This is a sample of my reading voice.';
+                  final audio = await playback.synthesis.generate(
+                    sample,
+                    voiceId: voice.id,
+                    voiceName: voice.name,
+                    language: language,
+                  );
+                  return audio.localPath;
+                },
+          beforePreview: () async {
+            await playback?.pause();
+            if (AppShell.onlineTabEnabled) await _onlinePlayer.pause();
+          },
+          onSelectVoice: playback == null || playback.isSwitchingEngine
+              ? null
+              : (voice) {
+                  playback.setVoice(
+                    id: voice.id,
+                    name: voice.name,
+                    avatarAsset: voice.avatarAsset,
+                    avatarFile: voice.avatarFile,
+                  );
+                  onSelected?.call();
+                },
+        );
+      },
     );
   }
 
@@ -664,6 +706,7 @@ class _AppShellState extends State<AppShell> {
       (Icons.home_outlined, s.tabHome),
       (Icons.local_library, s.tabLibrary),
       if (AppShell.onlineTabEnabled) (Icons.public, s.tabSearch),
+      (Icons.record_voice_over_outlined, s.tabVoices),
       (Icons.settings, s.tabSettings),
     ];
     final playback = widget.playback;
@@ -686,6 +729,7 @@ class _AppShellState extends State<AppShell> {
               children: [
                 Expanded(
                   child: IndexedStack(
+                    key: const Key('app-destinations'),
                     index: _index,
                     children: [
                       HomeScene(
@@ -727,13 +771,16 @@ class _AppShellState extends State<AppShell> {
                               ..showSnackBar(SnackBar(content: Text(message)));
                           },
                         ),
+                      if (_index == tabs.length - 2)
+                        _voicePicker()
+                      else
+                        const SizedBox.shrink(),
                       SettingsScreen(
                         storage: widget.storage,
                         bufferSettings: widget.playback?.bufferSettings,
                         playback: widget.playback,
                         localeController: widget.localeController,
                         themeModeController: widget.themeModeController,
-                        onOpenVoices: _openVoices,
                         onOpenEngines: widget.loadEngines == null
                             ? null
                             : _openEngines,
@@ -771,7 +818,8 @@ class _AppShellState extends State<AppShell> {
                   children: [
                     for (var i = 0; i < tabs.length; i++) ...[
                       if (i == 2)
-                        Expanded(
+                        SizedBox(
+                          width: 56,
                           child: Center(
                             child: IconButton.filled(
                               key: const Key('nav-add-document'),
@@ -785,7 +833,7 @@ class _AppShellState extends State<AppShell> {
                           ),
                         ),
                       _Tab(
-                        flex: i == 2 && !AppShell.onlineTabEnabled ? 2 : 1,
+                        flex: !AppShell.onlineTabEnabled ? 1 : (i < 2 ? 3 : 2),
                         icon: tabs[i].$1,
                         label: tabs[i].$2,
                         selected: i == _index,

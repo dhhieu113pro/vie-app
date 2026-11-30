@@ -13,6 +13,7 @@ import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/section_status.dart';
+import 'package:vie_app/widgets/voice_avatar.dart';
 
 /// Document reading and full-text editing.
 class ReaderScreen extends StatefulWidget {
@@ -412,6 +413,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       if (!_editing && _updatedAt != null)
         DocumentUpdatedAt(date: _updatedAt!, strings: s),
+      if (_editing && widget.onOpenVoices != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _voiceControl(
+            s,
+            widget.playback,
+            key: const Key('reader-edit-voice'),
+          ),
+        ),
       const SizedBox(height: 8),
       Expanded(
         child: _editing ? _textEditor(s) : _cardBody(s, widget.playback),
@@ -422,33 +432,46 @@ class _ReaderScreenState extends State<ReaderScreen> {
     ],
   );
 
-  Widget _speechControls(AppStrings s, PlaybackController? playback) {
+  Widget _voiceControl(
+    AppStrings s,
+    PlaybackController? playback, {
+    required Key key,
+  }) {
     final voice = playback?.voiceDisplayName ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.onOpenVoices != null)
-          OutlinedButton.icon(
-            key: const Key('reader-view-voice'),
-            onPressed: playback?.isSwitchingEngine == true
-                ? null
-                : widget.onOpenVoices,
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-            icon: const Icon(Icons.record_voice_over_outlined),
-            label: Text(
-              voice.isEmpty ? s.voicePicker : '${s.voicePicker} · $voice',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        PlaybackSettingsControls(
-          strings: s,
-          playback: playback,
-          keyPrefix: 'reader',
-        ),
-      ],
+    return OutlinedButton.icon(
+      key: key,
+      onPressed: playback?.isSwitchingEngine == true
+          ? null
+          : () {
+              FocusScope.of(context).unfocus();
+              widget.onOpenVoices?.call();
+            },
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+      icon: VoiceAvatar(
+        file: playback?.voiceAvatarFile,
+        asset: playback?.voiceAvatarAsset,
+        radius: 14,
+      ),
+      label: Text(
+        voice.isEmpty ? s.voicePicker : voice,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
+
+  Widget _speechControls(AppStrings s, PlaybackController? playback) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.onOpenVoices != null)
+        _voiceControl(s, playback, key: const Key('reader-view-voice')),
+      PlaybackSettingsControls(
+        strings: s,
+        playback: playback,
+        keyPrefix: 'reader',
+      ),
+    ],
+  );
 
   Future<void> _chooseCategory(AppStrings strings) async {
     final categories =

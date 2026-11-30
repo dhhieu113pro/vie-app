@@ -82,11 +82,15 @@ void main() {
     final l = LocaleController(const Locale('vi'));
     final t = ThemeModeController(ThemeMode.light);
     await tester.pumpWidget(
-      _wrap(SettingsScreen(localeController: l, themeModeController: t)),
+      _wrap(SettingsScreen(
+        localeController: l,
+        themeModeController: t,
+        onOpenEngines: () {},
+      )),
     );
     expect(find.text('Cài đặt'), findsOneWidget);
     expect(find.text('Giọng đọc & Trình đọc'), findsOneWidget);
-    expect(find.text('Danh sách giọng đọc'), findsOneWidget);
+    expect(find.text('Danh sách giọng đọc'), findsNothing);
     expect(find.text('Ngôn ngữ & giao diện'), findsOneWidget);
     expect(find.text('vTTS Premium'), findsNothing);
     expect(find.text('vTTS Reader v2.4.0'), findsNothing);
@@ -237,7 +241,6 @@ void main() {
         SettingsScreen(
           localeController: LocaleController(const Locale('vi')),
           themeModeController: ThemeModeController(ThemeMode.light),
-          onOpenVoices: () => opened.add('voices'),
           onOpenEngines: () => opened.add('engines'),
           onOpenVoiceClone: () => opened.add('clone'),
           onOpenWelcome: () => opened.add('welcome'),
@@ -247,14 +250,13 @@ void main() {
     for (final key in [
       'settings-engines',
       'settings-voice-clone',
-      'settings-voices',
       'settings-welcome',
     ]) {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.tap(find.byKey(Key(key)));
       await tester.pump();
     }
-    expect(opened, ['engines', 'clone', 'voices', 'welcome']);
+    expect(opened, ['engines', 'clone', 'welcome']);
   });
 
   testWidgets('language flip re-renders the shell labels end to end', (
