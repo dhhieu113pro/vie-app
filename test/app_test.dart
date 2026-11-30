@@ -279,9 +279,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(VoiceListScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('voice-row-M1')));
-    await tester.pump();
-    expect(playback.voiceId, isEmpty);
-    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(playback.voiceId, 'M1');
     expect(find.byType(VoiceListScreen), findsOneWidget);

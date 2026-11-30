@@ -133,48 +133,46 @@ void main() {
     expect(find.byTooltip('Xóa tìm kiếm'), findsNothing);
   });
 
-  testWidgets(
-    'preview leaves the current voice in place until Select is tapped',
-    (tester) async {
-      final preview = Completer<String>();
-      VoiceOption? previewed;
-      VoiceOption? selected;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: VoiceListScreen(
-            locale: const Locale('en'),
-            loadVoices: () async => const [
-              VoiceOption(id: 'first', name: 'Hana'),
-              VoiceOption(id: 'second', name: 'Emma'),
-            ],
-            selectedVoiceId: 'first',
-            loadPreview: (voice) {
-              previewed = voice;
-              return preview.future;
-            },
-            onSelectVoice: (voice) => selected = voice,
-          ),
+  testWidgets('the play icon previews and tapping the row selects', (
+    tester,
+  ) async {
+    final preview = Completer<String>();
+    VoiceOption? previewed;
+    VoiceOption? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VoiceListScreen(
+          locale: const Locale('en'),
+          loadVoices: () async => const [
+            VoiceOption(id: 'first', name: 'Hana'),
+            VoiceOption(id: 'second', name: 'Emma'),
+          ],
+          selectedVoiceId: 'first',
+          loadPreview: (voice) {
+            previewed = voice;
+            return preview.future;
+          },
+          onSelectVoice: (voice) => selected = voice,
         ),
-      );
-      await tester.pumpAndSettle();
-      final select = find.byKey(const Key('voice-select'));
-      expect(tester.widget<FilledButton>(select).onPressed, isNull);
-      await tester.tap(find.text('Emma'));
-      await tester.pump();
-      expect(previewed?.id, 'second');
-      expect(selected, isNull);
-      expect(
-        tester
-            .widget<ListTile>(find.byKey(const Key('voice-row-first')))
-            .selected,
-        isTrue,
-      );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voice-select')), findsNothing);
+    await tester.tap(find.byKey(const Key('voice-preview-second')));
+    await tester.pump();
+    expect(previewed?.id, 'second');
+    expect(selected, isNull);
+    expect(
+      tester
+          .widget<ListTile>(find.byKey(const Key('voice-row-first')))
+          .selected,
+      isTrue,
+    );
 
-      await tester.tap(select);
-      preview.complete('/unused.wav');
-      await tester.pumpAndSettle();
-      expect(selected?.id, 'second');
-      expect(find.text('Could not play the voice sample.'), findsNothing);
-    },
-  );
+    await tester.tap(find.text('Emma'));
+    preview.complete('/unused.wav');
+    await tester.pumpAndSettle();
+    expect(selected?.id, 'second');
+    expect(find.text('Could not play the voice sample.'), findsNothing);
+  });
 }
