@@ -125,7 +125,7 @@ void main() {
 
       final next = find.byKey(const Key('welcome-next'));
       for (final (title, image) in [
-        ('Nhân bản giọng nói', 'voice'),
+        ('Chọn giọng đọc', 'voice'),
         ('Quản lý tài liệu', 'library'),
         ('Nghe theo cách của bạn', 'player'),
       ]) {

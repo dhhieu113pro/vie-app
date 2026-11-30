@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:vie_app/app.dart';
@@ -28,6 +29,16 @@ import 'package:vie_app/services/voice_clone.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      const ['Vie native runtime'],
+      await rootBundle.loadString('assets/licenses/vie-apache-2.0.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      const ['Vie speech engines and models'],
+      await rootBundle.loadString('assets/licenses/engine-credits.txt'),
+    );
+  });
   final startedAt = DateTime.now();
   try {
     runApp(await _loadApp(startedAt));
@@ -59,21 +70,20 @@ Future<void> engineDownloadBackground() => runEngineDownloadService();
 
 Future<App> _loadApp(DateTime startedAt) async {
   final support = await getApplicationSupportDirectory();
-  final root = Platform.isIOS
-      ? await pickWritableRoot(['${support.path}/vieneu-models'])
-      : await appDataRoot();
+  final root = await pickWritableRoot(['${support.path}/vieneu-models']);
+  final legacyRoot = Platform.isAndroid ? await appDataRoot() : root;
   final setup = FileSetupStore(support);
   final firstLaunch = await setup.firstLaunchDate(startedAt);
   final history = LocalHistoryStore(support);
-  final cache = Directory(root);
+  final models = Directory(root);
   final library = LibraryStore(
     FileLibraryStorage(support.path),
     exampleDate: firstLaunch,
     initialExampleEngines: EnginePack.downloadableEngines.where(
-      (engine) => _hasModel(support, cache, engine.modelId),
+      (engine) => _hasModel(models, engine.modelId),
     ),
     initialDocuments: () async {
-      final legacyLibrary = LibraryStore(FileLibraryStorage(root));
+      final legacyLibrary = LibraryStore(FileLibraryStorage(legacyRoot));
       await legacyLibrary.load();
       List<HistoryItem> entries = const [];
       try {
@@ -99,8 +109,11 @@ Future<App> _loadApp(DateTime startedAt) async {
   final (modelId, preferences) = await (
     _activeModel(
       support,
-      cache,
-      useDefault: setup.isComplete || FileSetupStore(cache).isComplete,
+      models,
+      useDefault:
+          setup.isComplete ||
+          FileSetupStore(models).isComplete ||
+          FileSetupStore(Directory(legacyRoot)).isComplete,
     ),
     AppPreferences.load(
       File('${support.path}/preferences.json'),
@@ -169,7 +182,7 @@ Future<App> _loadApp(DateTime startedAt) async {
         : EnginePackDownloadClient(root: root, pack: pack),
     playback: playback,
     libraryStore: library,
-    voiceClones: voiceClones,
+    voiceClones: Platform.isAndroid ? null : voiceClones,
     loadVoices: () async {
       final engine = playback.readerEngine;
       final catalog = await synthesis.listVoices(engine: engine);
@@ -178,6 +191,9 @@ Future<App> _loadApp(DateTime startedAt) async {
         for (final voice in await voiceClones.list()) voice.id: voice,
       };
       if (saved.isEmpty) return catalog;
+      if (Platform.isAndroid) {
+        return catalog.where((voice) => !saved.containsKey(voice.id)).toList();
+      }
       final model = await voiceClones.activeModel();
       return [
         for (final voice in catalog)
@@ -196,7 +212,7 @@ Future<App> _loadApp(DateTime startedAt) async {
 
 Future<String?> _activeModel(
   Directory support,
-  Directory cache, {
+  Directory models, {
   required bool useDefault,
 }) async {
   try {
@@ -204,7 +220,7 @@ Future<String?> _activeModel(
       await File('${support.path}/engine.json').readAsString(),
     );
     final id = saved is Map ? saved['model_id'] : null;
-    if (id is String && _hasModel(support, cache, id)) {
+    if (id is String && _hasModel(models, id)) {
       return id;
     }
   } on FileSystemException {
@@ -213,19 +229,14 @@ Future<String?> _activeModel(
     // The server also ignores an invalid model selection file.
   }
   return useDefault &&
-          _hasModel(support, cache, ReaderEngine.supertonic.modelId)
+          _hasModel(models, ReaderEngine.supertonic.modelId)
       ? ReaderEngine.supertonic.modelId
       : null;
 }
 
-bool _hasModel(Directory support, Directory cache, String modelId) {
+bool _hasModel(Directory models, String modelId) {
   final engine = ReaderEngine.values
       .where((engine) => engine.modelId == modelId)
       .firstOrNull;
-  return engine != null &&
-      (LocalSynthesisClient.modelInstalled(cache, engine) ||
-          LocalSynthesisClient.modelInstalled(
-            Directory('${support.path}/vieneu-models'),
-            engine,
-          ));
+  return engine != null && LocalSynthesisClient.modelInstalled(models, engine);
 }

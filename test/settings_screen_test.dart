@@ -46,6 +46,32 @@ void main() {
     expect(find.text('English · Dark'), findsOneWidget);
   });
 
+  testWidgets('Settings can open the local privacy policy and software licenses', (
+    tester,
+  ) async {
+    final locale = LocaleController(const Locale('en'));
+    final theme = ThemeModeController(ThemeMode.light);
+    addTearDown(locale.dispose);
+    addTearDown(theme.dispose);
+    await tester.pumpWidget(
+      _wrap(SettingsScreen(localeController: locale, themeModeController: theme)),
+    );
+    final privacy = find.byKey(const Key('settings-privacy-policy'));
+    await tester.ensureVisible(privacy);
+    await tester.tap(privacy);
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy policy'), findsOneWidget);
+    expect(find.textContaining('produces speech on your device'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Privacy policy'))).pop();
+    await tester.pumpAndSettle();
+
+    final licenses = find.byKey(const Key('settings-open-source-licenses'));
+    await tester.ensureVisible(licenses);
+    await tester.tap(licenses);
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+  });
+
   testWidgets('settings shows grouped navigation rows', (tester) async {
     final l = LocaleController(const Locale('vi'));
     final t = ThemeModeController(ThemeMode.light);

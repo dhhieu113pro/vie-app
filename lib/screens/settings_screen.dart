@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:vie_app/app_brand.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/l10n/strings.dart';
@@ -193,6 +194,45 @@ class SettingsScreen extends StatelessWidget {
                       onImportDocument: onImportDocument,
                     ),
                   ),
+                ),
+              ),
+              _SettingRow(
+                key: const Key('settings-privacy-policy'),
+                icon: Icons.privacy_tip_outlined,
+                title: s.privacyPolicy,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: Text(s.privacyPolicy)),
+                      body: SafeArea(
+                        top: false,
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            for (final paragraph in [
+                              s.privacyLocal,
+                              s.privacyNetwork,
+                              s.privacyDeletion,
+                              s.privacyContact,
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Text(paragraph),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _SettingRow(
+                key: const Key('settings-open-source-licenses'),
+                icon: Icons.code,
+                title: s.openSourceLicenses,
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: appTitle,
                 ),
               ),
               _SettingRow(

@@ -1,0 +1,14 @@
+Vie native runtime
+Vie is available under the Apache License 2.0. Its source, third-party notices, and dependency information are available at https://github.com/dhhieu113pro/vie.
+
+Kokoro-82M
+Created by hexgrad. Vie uses the ONNX Community conversion and preset voices under Apache 2.0. https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+
+VieNeu Turbo
+Created by Phạm Nguyễn Ngọc Bảo and the VieNeu contributors. The upstream model and preset voice data declare Apache 2.0. The enhanced export used by Vie is maintained by dhhieu114. VieNeu also uses SEA G2P and the OpenMOSS MOSS Audio Tokenizer Nano, both published under Apache 2.0. https://github.com/pnnbao97/VieNeu-TTS
+
+Supertonic 3
+Created by Supertone Inc. The sample code is MIT. The engine weights and preset voice styles are subject to the BigScience Open RAIL-M License, including the use restrictions in Attachment A. https://huggingface.co/supertone-oss-archive/supertonic-3/blob/aafc6e32416a594460b32413efc49d7fe4ce6d46/LICENSE
+
+ONNX Runtime
+Copyright Microsoft Corporation. Licensed under MIT. https://github.com/microsoft/onnxruntime

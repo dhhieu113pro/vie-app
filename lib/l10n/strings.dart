@@ -68,6 +68,12 @@ class AppStrings {
   String get audioExport => _t('audioExport');
   String get syncBackup => _t('syncBackup');
   String get privacy => _t('privacy');
+  String get privacyPolicy => _t('privacyPolicy');
+  String get privacyLocal => _t('privacyLocal');
+  String get privacyNetwork => _t('privacyNetwork');
+  String get privacyDeletion => _t('privacyDeletion');
+  String get privacyContact => _t('privacyContact');
+  String get openSourceLicenses => _t('openSourceLicenses');
   String get filterAll => _t('filterAll');
   String get filterReading => _t('filterReading');
   String get filterFavorites => _t('filterFavorites');
@@ -156,6 +162,8 @@ class AppStrings {
   String get welcomeOfflineBody => _t('welcomeOfflineBody');
   String get welcomeVoiceTitle => _t('welcomeVoiceTitle');
   String get welcomeVoiceBody => _t('welcomeVoiceBody');
+  String get welcomePresetVoicesTitle => _t('welcomePresetVoicesTitle');
+  String get welcomePresetVoicesBody => _t('welcomePresetVoicesBody');
   String get welcomeLibraryTitle => _t('welcomeLibraryTitle');
   String get welcomeLibraryBody => _t('welcomeLibraryBody');
   String get welcomePlayerTitle => _t('welcomePlayerTitle');
@@ -347,6 +355,16 @@ const Map<String, String> _enStrings = {
   'audioExport': 'Audio & export',
   'syncBackup': 'Sync, backup & storage',
   'privacy': 'Privacy',
+  'privacyPolicy': 'Privacy policy',
+  'privacyLocal':
+      'Vie - AI Voices processes documents and produces speech on your device. Documents, reading history, settings and generated audio are stored in the app. Where voice cloning is available, samples are processed on your device.',
+  'privacyNetwork':
+      'Vie connects to model hosts to download engines. A download request exposes your IP address and request information to the host. If Community is enabled, browsing and streaming also contact the catalog and media hosts.',
+  'privacyDeletion':
+      'You can delete documents in the library and clear generated audio in Settings. Exporting or sharing sends a copy to the destination you choose. Your operating system may back up eligible app data using your device settings.',
+  'privacyContact':
+      'For privacy questions, use the developer contact in the Vie listing on Google Play.',
+  'openSourceLicenses': 'Open source licenses and credits',
   'filterAll': 'All',
   'filterReading': 'Reading',
   'filterFavorites': 'Favorites',
@@ -417,6 +435,9 @@ const Map<String, String> _enStrings = {
   'welcomeStartDownload': 'Download and continue',
   'welcomeOfflineTitle': 'Read offline',
   'welcomeOfflineBody': 'Once your engine is installed, it can read without an internet connection. Manage models and generated audio in Settings.',
+  'welcomePresetVoicesTitle': 'Choose a voice',
+  'welcomePresetVoicesBody':
+      'Choose from the preset voices supported by your installed engine.',
   'welcomeVoiceTitle': 'Clone a voice',
   'welcomeVoiceBody': 'Record or import a WAV sample for a supported VieNeu engine. Only clone a voice with the speaker’s consent.',
   'welcomeLibraryTitle': 'Organize your documents',
@@ -604,6 +625,16 @@ const Map<String, String> _viStrings = {
   'audioExport': 'Âm thanh & xuất',
   'syncBackup': 'Đồng bộ, sao lưu & lưu trữ',
   'privacy': 'Quyền riêng tư',
+  'privacyPolicy': 'Chính sách quyền riêng tư',
+  'privacyLocal':
+      'Vie - AI Voices xử lý tài liệu và tạo giọng đọc trên thiết bị. Ứng dụng lưu tài liệu, lịch sử đọc, cài đặt và âm thanh đã tạo. Nếu có tính năng nhân bản giọng nói, mẫu giọng được xử lý trên thiết bị.',
+  'privacyNetwork':
+      'Vie kết nối với máy chủ cung cấp mô hình để tải bộ đọc. Máy chủ nhận địa chỉ IP và thông tin yêu cầu tải. Khi bật Cộng đồng, việc duyệt hoặc phát nội dung sẽ kết nối với máy chủ danh mục và âm thanh.',
+  'privacyDeletion':
+      'Bạn có thể xóa tài liệu trong thư viện và xóa âm thanh đã tạo trong Cài đặt. Khi xuất hoặc chia sẻ, một bản sao được gửi đến nơi bạn chọn. Hệ điều hành có thể sao lưu dữ liệu đủ điều kiện theo cài đặt thiết bị.',
+  'privacyContact':
+      'Nếu có câu hỏi về quyền riêng tư, hãy liên hệ với nhà phát triển qua trang Vie trên Google Play.',
+  'openSourceLicenses': 'Giấy phép và ghi công mã nguồn mở',
   'filterAll': 'Tất cả',
   'filterReading': 'Đọc dở',
   'filterFavorites': 'Yêu thích',
@@ -674,6 +705,9 @@ const Map<String, String> _viStrings = {
   'welcomeStartDownload': 'Tải xuống và tiếp tục',
   'welcomeOfflineTitle': 'Đọc ngoại tuyến',
   'welcomeOfflineBody': 'Sau khi cài bộ đọc, bạn có thể nghe văn bản mà không cần mạng. Quản lý mô hình và âm thanh đã tạo trong Cài đặt.',
+  'welcomePresetVoicesTitle': 'Chọn giọng đọc',
+  'welcomePresetVoicesBody':
+      'Chọn một giọng đọc có sẵn trong bộ đọc đã cài đặt.',
   'welcomeVoiceTitle': 'Nhân bản giọng nói',
   'welcomeVoiceBody': 'Thu âm hoặc nhập tệp WAV cho bộ đọc VieNeu tương thích. Chỉ nhân bản giọng nói khi người nói đã đồng ý.',
   'welcomeLibraryTitle': 'Quản lý tài liệu',

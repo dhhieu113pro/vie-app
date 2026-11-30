@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -15,7 +14,6 @@ import java.io.File
 
 class MainActivity : AudioServiceActivity() {
     private val audioExport = AudioExport(this)
-    private val recorder = VoiceRecorder(this)
     private val notificationPermission = NotificationPermission(this)
     private var downloadChannel: MethodChannel? = null
     private var startupChannel: MethodChannel? = null
@@ -25,7 +23,6 @@ class MainActivity : AudioServiceActivity() {
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
-        recorder.onPermissionResult(requestCode)
         notificationPermission.onResult(requestCode, results)
     }
 
@@ -34,13 +31,7 @@ class MainActivity : AudioServiceActivity() {
         audioExport.onActivityResult(requestCode, resultCode, data)
     }
 
-    override fun onStop() {
-        recorder.cancelCapture()
-        super.onStop()
-    }
-
     override fun onDestroy() {
-        recorder.cancel()
         notificationPermission.cancel()
         super.onDestroy()
     }
@@ -62,33 +53,16 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private fun prepareNativeReader() {
-        // Flutter's Directory.current resolves to code_cache on Android; that
-        // is where the first-run downloader writes supertonic/.
-        val models = codeCacheDir
         val installed = File(filesDir, "vieneu-models")
-        // Keep voice packs in app files even when Android clears code_cache.
-        val cachedVoices = File(models, "voices")
-        val installedVoices = File(installed, "voices")
-        if (!installedVoices.exists()) {
-            if (cachedVoices.isDirectory) {
-                installed.mkdirs()
-                cachedVoices.renameTo(installedVoices)
-            } else if (!cachedVoices.exists()) {
-                installedVoices.mkdirs()
-            }
-        }
         for (name in listOf(
             "kokoro", "supertonic", "vieneu_turbo", "vieneu_nano",
             "moss_onnx", "voices", "sea_g2p.bin"
         )) {
-            val source = File(installed, name)
-            val target = File(models, name)
-            if (source.exists() && !target.exists()) {
-                try {
-                    Os.symlink(source.absolutePath, target.absolutePath)
-                } catch (error: ErrnoException) {
-                    if (!target.exists()) Log.w("VieNeu", "Linking model asset: $name", error)
-                }
+            val source = File(codeCacheDir, name)
+            val target = File(installed, name)
+            if (source.exists() && !target.exists() &&
+                (!installed.isDirectory && !installed.mkdirs() || !source.renameTo(target))) {
+                Log.w("VieNeu", "Could not migrate model asset: $name")
             }
         }
         val native = File(applicationInfo.nativeLibraryDir)
@@ -160,8 +134,6 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         EngineDownloadService.onInstalled = engineInstalledListener
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vieneu/recording")
-            .setMethodCallHandler(recorder::handle)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vieneu/permissions")
             .setMethodCallHandler(notificationPermission::handle)
     }

@@ -14,6 +14,7 @@ class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     super.key,
     required this.locale,
+    this.showVoiceCloning = false,
     this.createDownloadClient,
     this.loadEngines,
     this.readPending,
@@ -22,6 +23,7 @@ class WelcomeScreen extends StatefulWidget {
   });
 
   final Locale locale;
+  final bool showVoiceCloning;
   final ModelDownloadClient Function(EnginePack)? createDownloadClient;
   final Future<EngineCatalog> Function()? loadEngines;
   final Future<(ReaderEngine, DownloadStatus)?> Function()? readPending;
@@ -267,7 +269,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         title: s.welcomeOfflineTitle,
         body: s.welcomeOfflineBody,
       ),
-      (image: 'voice', title: s.welcomeVoiceTitle, body: s.welcomeVoiceBody),
+      (
+        image: 'voice',
+        title: widget.showVoiceCloning
+            ? s.welcomeVoiceTitle
+            : s.welcomePresetVoicesTitle,
+        body: widget.showVoiceCloning
+            ? s.welcomeVoiceBody
+            : s.welcomePresetVoicesBody,
+      ),
       (
         image: 'library',
         title: s.welcomeLibraryTitle,

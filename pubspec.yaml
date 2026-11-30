@@ -40,6 +40,7 @@ flutter:
     - assets/voices/supertonic/
     - assets/voices/kokoro/
     - assets/onboarding/
+    - assets/licenses/
   fonts:
     - family: Be Vietnam Pro
       fonts:

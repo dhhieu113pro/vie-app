@@ -643,6 +643,7 @@ class _AppShellState extends State<AppShell> {
   WelcomeScreen _welcome(Future<bool> Function(ReaderEngine) onContinue) =>
       WelcomeScreen(
         locale: widget.localeController.value,
+        showVoiceCloning: !Platform.isAndroid && widget.voiceClones != null,
         createDownloadClient:
             widget.createDownloadClient ??
             (pack) =>
