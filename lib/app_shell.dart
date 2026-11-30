@@ -7,7 +7,6 @@ import 'package:vie_app/data/library.dart';
 import 'package:vie_app/data/reader_examples.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/l10n/strings.dart';
-import 'package:vie_app/screens/history_screen.dart';
 import 'package:vie_app/screens/home_scene.dart';
 import 'package:vie_app/screens/library_screen.dart';
 import 'package:vie_app/screens/online_screen.dart';
@@ -131,33 +130,8 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  Future<void> _openHistory() async {
-    final navigator = Navigator.of(context);
-    final route = MaterialPageRoute<HistoryItem>(
-      builder: (context) => Scaffold(
-        body: HistoryScreen(
-          locale: widget.localeController.value,
-          playback: widget.playback,
-          onSelect: (entry) => Navigator.of(context).pop(entry),
-          library: _libraryStore,
-        ),
-      ),
-    );
-    final entry = await navigator.push(route);
-    if (!mounted || entry == null) return;
-    unawaited(_editHistory(entry));
-  }
-
-  Future<void> _editHistory(HistoryItem entry) async {
-    await _libraryStore.load();
-    if (!mounted) return;
-    final document = _libraryStore.findDocument(entry.title, entry.text);
-    await _openEditor(book: document, history: entry);
-  }
-
   Future<void> _openEditor({
     LibraryBook? book,
-    HistoryItem? history,
     bool startInViewMode = false,
     bool returnToPlayer = false,
     ({String title, String text})? draft,
@@ -167,7 +141,7 @@ class _AppShellState extends State<AppShell> {
       await _prepareExample(book!);
       if (!mounted) return;
     }
-    final creating = book == null && history == null && !returnToPlayer;
+    final creating = book == null && !returnToPlayer;
     if (creating) {
       await _libraryStore.load();
       if (!mounted) return;
@@ -186,15 +160,15 @@ class _AppShellState extends State<AppShell> {
               : () async =>
                     widget.playback?.readerEngine == exampleEngine ||
                     await _prepareExample(book!),
-          updatedAt: book?.updatedAt ?? history?.date,
+          updatedAt: book?.updatedAt,
           startInViewMode: startInViewMode,
           returnToPlayer: returnToPlayer,
           playback: widget.playback,
           initialDraft:
               draft ??
               (
-                title: book?.title ?? history?.title ?? '',
-                text: book?.text ?? history?.text ?? '',
+                title: book?.title ?? '',
+                text: book?.text ?? '',
               ),
           initialCategory: book?.category ?? '',
           examples: [
@@ -763,9 +737,6 @@ class _AppShellState extends State<AppShell> {
                         onOpenEngines: widget.loadEngines == null
                             ? null
                             : _openEngines,
-                        onOpenHistory: widget.playback == null
-                            ? null
-                            : _openHistory,
                         onOpenVoiceClone: widget.voiceClones == null
                             ? null
                             : _openVoiceClone,

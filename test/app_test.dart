@@ -212,7 +212,7 @@ void main() {
     expect(audio.stopCalls, 0);
   });
 
-  testWidgets('reader and history render on a small screen without overflow',
+  testWidgets('documents and Settings fit a small screen without a History entry',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -226,15 +226,15 @@ void main() {
     addTearDown(playback.dispose);
     await tester.pumpWidget(App(playback: playback));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Đọc'));
+    await tester.tap(find.text('Trên thiết bị'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('library-search-field')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Cài đặt'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-history')));
-    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byKey(const Key('settings-history')), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('history-done')), findsOneWidget);
   });
 
   testWidgets('settings -> voice clone -> create voice -> record voice',

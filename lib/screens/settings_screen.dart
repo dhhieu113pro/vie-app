@@ -19,7 +19,6 @@ class SettingsScreen extends StatelessWidget {
     required this.themeModeController,
     this.onOpenVoices,
     this.onOpenEngines,
-    this.onOpenHistory,
     this.onOpenVoiceClone,
     this.onOpenWelcome,
     this.onImportDocument,
@@ -32,7 +31,6 @@ class SettingsScreen extends StatelessWidget {
   final ThemeModeController themeModeController;
   final VoidCallback? onOpenVoices;
   final VoidCallback? onOpenEngines;
-  final VoidCallback? onOpenHistory;
   final VoidCallback? onOpenVoiceClone;
   final VoidCallback? onOpenWelcome;
   final VoidCallback? onImportDocument;
@@ -93,14 +91,6 @@ class SettingsScreen extends StatelessWidget {
                   title: s.myVoices,
                   subtitle: s.myVoicesSubtitle,
                   onTap: onOpenVoiceClone,
-                ),
-              if (onOpenHistory != null)
-                _SettingRow(
-                  key: const Key('settings-history'),
-                  icon: Icons.history,
-                  title: s.readingHistoryTitle,
-                  subtitle: s.historySubtitle,
-                  onTap: onOpenHistory,
                 ),
               if (playback case final player?)
                 _SettingRow(

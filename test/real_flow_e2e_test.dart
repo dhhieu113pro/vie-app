@@ -4,7 +4,6 @@ import 'package:vie_app/app.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/screens/download_init_screen.dart';
-import 'package:vie_app/screens/history_screen.dart';
 import 'package:vie_app/screens/player_screen.dart';
 import 'package:vie_app/screens/welcome_screen.dart';
 import 'package:vie_app/services/model_download.dart';
@@ -26,33 +25,16 @@ class _ReadyDownload implements ModelDownloadClient {
 }
 
 void main() {
-  testWidgets('begin → download → generate → play → history → share/save',
+  testWidgets('begin → download → open document → generate → play and share',
       (tester) async {
     final store = MemorySetupStore(isComplete: false);
     final synthesis = FakeSynthesisClient();
     final audio = FakeAudioSink();
     final actions = FakeAudioActions();
-    final historyStore = FakeHistoryStore([
-      const HistoryItem(
-        id: 'document',
-        title: 'Bài đọc',
-        text: 'Đoạn một. Đoạn hai.',
-        timestamp: 1700000000001,
-        audioUrl: '',
-        duration: 0,
-      ),
-      const HistoryItem(
-        id: 'h1',
-        text: 'Bài cũ trong lịch sử',
-        timestamp: 1700000000000,
-        audioUrl: '/api/history/h1/audio',
-        duration: 5,
-      ),
-    ]);
     final playback = PlaybackController(
       synthesis: synthesis,
       audio: audio,
-      history: historyStore,
+      history: FakeHistoryStore(),
       actions: actions,
     )..setDocument('Bài đọc', 'Đoạn một. Đoạn hai.');
 
@@ -139,58 +121,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(playback.activeIndex, isNot(beforeNext));
 
-    // 6. Older history audio still has a separate replay button.
-    await tester.tap(find.text('Cài đặt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-history')));
-    await tester.pumpAndSettle();
-    expect(find.byType(HistoryScreen), findsOneWidget);
-    expect(date, findsOneWidget);
-    expect(find.textContaining('Bài cũ trong lịch sử'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('history-replay-h1')));
-    await tester.pumpAndSettle();
-    expect(audio.played, contains('/tmp/history.wav'));
-
-    // 7. Share and save the generated audio from the player.
-    await tester.tap(find.byKey(const Key('history-done')));
-    await tester.pumpAndSettle();
+    // 5. Share the document audio from the player.
     await tester.tap(find.byKey(const Key('mini-player-bar')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('player-export')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-share')));
     await tester.pumpAndSettle();
-    expect(actions.exports.single.recording, '/tmp/history.wav');
+    expect(actions.exports.single.paragraphs, [['/tmp/a1.wav', '/tmp/a2.wav']]);
     expect(actions.exports.single.destination, AudioExportDestination.share);
-
-    // Open a saved document from Reading history in Settings.
-    await tester.tap(find.byKey(const Key('player-minimize')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-history')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('history-entry-document')));
-    await tester.pumpAndSettle();
-    expect(find.byType(HistoryScreen), findsNothing);
-    expect(find.byType(PlayerScreen), findsNothing);
-    expect(playback.text, 'Đoạn một. Đoạn hai.');
-    expect(playback.isPlaying, isTrue);
-    final editor = find.byKey(const Key('reader-editor'));
-    expect(
-      tester.widget<TextField>(editor).controller!.text,
-      'Đoạn một. Đoạn hai.',
-    );
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-history')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('history-entry-h1')));
-    await tester.pumpAndSettle();
-    expect(find.byType(HistoryScreen), findsNothing);
-    expect(
-      tester.widget<TextField>(editor).controller!.text,
-      'Bài cũ trong lịch sử',
-    );
-    expect(playback.isPlaying, isTrue);
   });
 }

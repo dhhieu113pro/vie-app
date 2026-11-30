@@ -1,11 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/data/library.dart';
-import 'package:vie_app/data/sample.dart';
 import 'package:vie_app/services/library_store.dart';
-import 'package:vie_app/screens/history_screen.dart';
 import 'package:vie_app/screens/library_screen.dart';
-import 'package:vie_app/services/playback.dart';
 
 import 'support/fakes.dart';
 
@@ -74,61 +71,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('history restores text, can replay older audio and can clear entries',
-      (tester) async {
-    final store = FakeHistoryStore([
-      HistoryItem(
-        id: 'h1',
-        text: 'Bài đọc thật một',
-        timestamp: 1700000000000,
-        audioUrl: '/api/history/h1/audio',
-        duration: 5,
-      ),
-      HistoryItem(
-        id: 'h2',
-        text: 'Bài đọc thật hai',
-        timestamp: 1700000001000,
-        audioUrl: '/api/history/h2/audio',
-        duration: 6,
-      ),
-    ]);
-    final audio = FakeAudioSink();
-    final playback = PlaybackController(
-      synthesis: FakeSynthesisClient(),
-      audio: audio,
-      history: store,
-      actions: FakeAudioActions(),
-    );
-    await tester.pumpWidget(_wrap(HistoryScreen(
-      locale: const Locale('en'),
-      playback: playback,
-    )));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Reading history'), findsOneWidget);
-    expect(find.byKey(const Key('history-done')), findsOneWidget);
-    expect(find.byKey(const Key('history-clear')), findsOneWidget);
-    expect(find.textContaining('Bài đọc thật một'), findsOneWidget);
-    expect(find.textContaining('Bài đọc thật hai'), findsOneWidget);
-    expect(find.textContaining(SampleData.history.first.excerpt.substring(0, 20)),
-        findsNothing);
-
-    await tester.tap(find.byKey(const Key('history-entry-h1')));
-    await tester.pumpAndSettle();
-    expect(playback.text, 'Bài đọc thật một');
-    expect(audio.played, isEmpty);
-
-    await tester.tap(find.byKey(const Key('history-replay-h1')));
-    await tester.pumpAndSettle();
-    expect(audio.played, ['/tmp/history.wav']);
-
-    await tester.tap(find.byKey(const Key('history-clear')));
-    await tester.pumpAndSettle();
-    expect(store.clearCalls, 1);
-    expect(find.textContaining('Bài đọc thật một'), findsNothing);
-  });
-
-  testWidgets('Search lists matching documents and offers history', (tester) async {
+  testWidgets('Library search lists matching documents', (tester) async {
     final store = LibraryStore(null);
     await store.add(LibraryBook(
       id: 'b1',
@@ -143,9 +86,7 @@ void main() {
     await tester.pumpWidget(_wrap(LibraryScreen(
       locale: const Locale('vi'),
       store: store,
-      onOpenHistory: () {},
     )));
-    expect(find.byKey(const Key('history-open')), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'thổ cẩm');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Văn hóa Việt Nam'), findsOneWidget);

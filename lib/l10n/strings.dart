@@ -28,7 +28,6 @@ class AppStrings {
   String get editDocument => _t('editDocument');
   String get playDocument => _t('playDocument');
   String get pauseDocument => _t('pauseDocument');
-  String get noRecentDocuments => _t('noRecentDocuments');
   String get tabSettings => _t('tabSettings');
   String get searchHint => _t('searchHint');
   String get settingsTitle => _t('settingsTitle');
@@ -37,8 +36,6 @@ class AppStrings {
   String get themeAuto => _t('themeAuto');
   String get languageVi => _t('languageVi');
   String get languageEn => _t('languageEn');
-  String get readingHistoryTitle => _t('readingHistoryTitle');
-  String get searchTitle => _t('searchTitle');
   String get libraryTitle => _t('libraryTitle');
   String get readerTitle => _t('readerTitle');
   String get nowPlaying => _t('nowPlaying');
@@ -106,7 +103,6 @@ class AppStrings {
   String get librarySearchLabel => _t('librarySearchLabel');
   String get libraryNoFavorites => _t('libraryNoFavorites');
   String get libraryClearFilters => _t('libraryClearFilters');
-  String get libraryRecentDocuments => _t('libraryRecentDocuments');
 
   String documentUpdatedAt(DateTime date, {DateTime? now}) {
     if (date.millisecondsSinceEpoch <= 0) return _t('documentUpdateUnknown');
@@ -264,7 +260,6 @@ class AppStrings {
 
   String get voiceListTitle => _t('voiceListTitle');
   String get voiceListSubtitle => _t('voiceListSubtitle');
-  String get historySubtitle => _t('historySubtitle');
   String get generalSettings => _t('generalSettings');
   String get languageGroup => _t('languageGroup');
   String get appearanceGroup => _t('appearanceGroup');
@@ -318,7 +313,6 @@ const Map<String, String> _enStrings = {
   'editDocument': 'Edit document',
   'playDocument': 'Play',
   'pauseDocument': 'Pause',
-  'noRecentDocuments': 'No recent documents',
   'tabSettings': 'Settings',
   'searchHint': 'Search texts, documents and AI voices',
   'settingsTitle': 'Settings',
@@ -327,8 +321,6 @@ const Map<String, String> _enStrings = {
   'themeAuto': 'Auto',
   'languageVi': 'Tiếng Việt',
   'languageEn': 'English',
-  'readingHistoryTitle': 'Reading history',
-  'searchTitle': 'Search',
   'libraryTitle': 'Document library',
   'readerTitle': 'Text reader',
   'nowPlaying': 'Now playing',
@@ -397,7 +389,6 @@ const Map<String, String> _enStrings = {
   'librarySearchLabel': 'Search documents',
   'libraryNoFavorites': 'No favorites yet',
   'libraryClearFilters': 'Clear filters',
-  'libraryRecentDocuments': 'Recent Documents',
   'documentUpdatedJustNow': 'Just now',
   'documentUpdateUnknown': 'Update date unavailable',
   'documentCategory': 'Category',
@@ -533,7 +524,6 @@ const Map<String, String> _enStrings = {
   'selectedVoice': 'Selected voice',
   'voiceListTitle': 'Voice list',
   'voiceListSubtitle': 'Choose from voices installed in your speech engine',
-  'historySubtitle': 'Recently read texts and audiobooks',
   'generalSettings': 'General',
   'languageGroup': 'Language',
   'appearanceGroup': 'Appearance',
@@ -588,7 +578,6 @@ const Map<String, String> _viStrings = {
   'editDocument': 'Sửa tài liệu',
   'playDocument': 'Phát',
   'pauseDocument': 'Tạm dừng',
-  'noRecentDocuments': 'Chưa có tài liệu gần đây',
   'tabSettings': 'Cài đặt',
   'searchHint': 'Tìm kiếm kho văn bản, tài liệu và giọng đọc AI',
   'settingsTitle': 'Cài đặt',
@@ -597,8 +586,6 @@ const Map<String, String> _viStrings = {
   'themeAuto': 'Tự động',
   'languageVi': 'Tiếng Việt',
   'languageEn': 'English',
-  'readingHistoryTitle': 'Lịch sử đọc',
-  'searchTitle': 'Tìm kiếm',
   'libraryTitle': 'Thư viện tài liệu',
   'readerTitle': 'Đọc văn bản',
   'nowPlaying': 'Đang phát',
@@ -667,7 +654,6 @@ const Map<String, String> _viStrings = {
   'librarySearchLabel': 'Tìm tài liệu',
   'libraryNoFavorites': 'Chưa có tài liệu yêu thích',
   'libraryClearFilters': 'Xóa bộ lọc',
-  'libraryRecentDocuments': 'Tài liệu gần đây',
   'documentUpdatedJustNow': 'Vừa xong',
   'documentUpdateUnknown': 'Không rõ ngày cập nhật',
   'documentCategory': 'Danh mục',
@@ -805,7 +791,6 @@ const Map<String, String> _viStrings = {
   'selectedVoice': 'Giọng đang dùng',
   'voiceListTitle': 'Danh sách giọng đọc',
   'voiceListSubtitle': 'Chọn một giọng đã cài đặt trong bộ đọc',
-  'historySubtitle': 'Các bài đọc và sách đã nghe gần đây',
   'generalSettings': 'Cài đặt chung',
   'languageGroup': 'Ngôn ngữ',
   'appearanceGroup': 'Giao diện',

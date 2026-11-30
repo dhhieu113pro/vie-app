@@ -84,7 +84,7 @@ void main() {
   });
 
   testWidgets(
-    'Favorites empty state can clear filters and Search shows recents before a query',
+    'Favorites can clear filters and library search matches document text',
     (tester) async {
       final store = LibraryStore(null);
       addTearDown(store.dispose);
@@ -113,28 +113,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Dockside notes'), findsOneWidget);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: LibraryScreen(
-              key: const Key('search-page'),
-              locale: const Locale('en'),
-              store: store,
-              onOpenHistory: () {},
-            ),
-          ),
-        ),
-      );
-      expect(find.text('Dockside notes'), findsOneWidget);
-      expect(find.text('Recent Documents'), findsOneWidget);
-      expect(find.byKey(const Key('history-open')), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('library-search-field')),
         'short document',
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Dockside notes'), findsOneWidget);
-      expect(find.text('Recent Documents'), findsNothing);
     },
   );
 }

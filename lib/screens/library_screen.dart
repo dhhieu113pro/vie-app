@@ -15,19 +15,15 @@ class LibraryScreen extends StatefulWidget {
     required this.locale,
     required this.store,
     this.onOpenDocument,
-    this.onOpenRecentDocument,
     this.onPlayDocument,
     this.playback,
-    this.onOpenHistory,
   });
 
   final Locale locale;
   final LibraryStore store;
   final ValueChanged<LibraryBook>? onOpenDocument;
-  final ValueChanged<LibraryBook>? onOpenRecentDocument;
   final ValueChanged<LibraryBook>? onPlayDocument;
   final PlaybackController? playback;
-  final VoidCallback? onOpenHistory;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -128,28 +124,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings(widget.locale);
-    final searchPage = widget.onOpenHistory != null;
     return ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) {
-        final waitingForQuery = searchPage && _query.isEmpty;
-        final recent = waitingForQuery
-            ? widget.store.recent.take(5).toList()
-            : const <LibraryBook>[];
         final hasFilters = _category != null || _favoritesOnly;
         final groups = <String, List<LibraryBook>>{};
-        if (!waitingForQuery) {
-          final candidates = widget.store.books.where(
-            (book) =>
-                (_category == null || _category == book.category) &&
-                (!_favoritesOnly || book.favorite),
-          );
-          for (final book in widget.store.search(
-            _query,
-            candidates: candidates,
-          )) {
-            (groups[book.category] ??= []).add(book);
-          }
+        final candidates = widget.store.books.where(
+          (book) =>
+              (_category == null || _category == book.category) &&
+              (!_favoritesOnly || book.favorite),
+        );
+        for (final book in widget.store.search(
+          _query,
+          candidates: candidates,
+        )) {
+          (groups[book.category] ??= []).add(book);
         }
         final categories = groups.keys.toList()
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -167,28 +156,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            searchPage ? s.searchTitle : s.libraryTitle,
+                            s.libraryTitle,
                             style: Theme.of(context).textTheme.headlineSmall,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (searchPage)
-                          IconButton(
-                            key: const Key('history-open'),
-                            onPressed: widget.onOpenHistory,
-                            tooltip: s.readingHistoryTitle,
-                            icon: const Icon(Icons.history),
-                          )
-                        else
-                          IconButton(
-                            key: const Key('library-layout'),
-                            tooltip: _grid ? s.libraryList : s.libraryGrid,
-                            onPressed: () => setState(() => _grid = !_grid),
-                            icon: Icon(
-                              _grid ? Icons.view_list : Icons.grid_view,
-                            ),
-                          ),
+                        IconButton(
+                          key: const Key('library-layout'),
+                          tooltip: _grid ? s.libraryList : s.libraryGrid,
+                          onPressed: () => setState(() => _grid = !_grid),
+                          icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -222,7 +201,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                       ),
                     ),
-                    if (!searchPage) _filters(s),
+                    _filters(s),
                     if (_message.isNotEmpty)
                       Text(
                         _message,
@@ -235,23 +214,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
-            if (waitingForQuery) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    s.libraryRecentDocuments,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: recent.isEmpty
-                    ? SliverToBoxAdapter(child: Text(s.noRecentDocuments))
-                    : _group(context, recent, s),
-              ),
-            ] else if (categories.isEmpty)
+            if (categories.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
@@ -331,9 +294,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Widget _document(BuildContext context, LibraryBook book, AppStrings s) {
     final playback = widget.playback;
     final play = widget.onPlayDocument;
-    final open = _query.isEmpty && widget.onOpenHistory != null
-        ? widget.onOpenRecentDocument ?? widget.onOpenDocument
-        : widget.onOpenDocument;
+    final open = widget.onOpenDocument;
     final title = book.title.isEmpty ? s.untitledDocument : book.title;
     final position = playback?.position;
     final duration = playback?.duration;

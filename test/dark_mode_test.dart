@@ -4,7 +4,6 @@ import 'package:vie_app/app.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/screens/create_voice_screen.dart';
-import 'package:vie_app/screens/history_screen.dart';
 import 'package:vie_app/screens/record_voice_screen.dart';
 import 'package:vie_app/screens/settings_screen.dart';
 import 'package:vie_app/screens/voice_clone_screen.dart';
@@ -228,23 +227,12 @@ void main() {
           body: LibraryScreen(
             locale: const Locale('vi'),
             store: store,
-            onOpenHistory: () {},
           ),
         ),
       ),
     );
     final field = tester.element(find.byType(TextField));
     expect(Theme.of(field).colorScheme.surface, AppColors.darkSurface);
-    expectNoLightColors(tester);
-  });
-
-  testWidgets('history paints dark surfaces and text', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark(),
-        home: const Scaffold(body: HistoryScreen(locale: Locale('vi'))),
-      ),
-    );
     expectNoLightColors(tester);
   });
 

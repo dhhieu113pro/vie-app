@@ -37,7 +37,6 @@ void main() {
     final en = AppStrings(const Locale('en'));
     for (final s in <String>[
       vi.librarySearchHint,
-      vi.libraryRecentDocuments,
       vi.librarySelect,
       vi.searchSubtitle,
       vi.searchFieldHint,
@@ -48,7 +47,6 @@ void main() {
       vi.quickImportTitle,
       vi.voiceStudioSubtitle,
       en.librarySearchHint,
-      en.libraryRecentDocuments,
       en.librarySelect,
       en.searchSubtitle,
       en.searchFieldHint,
@@ -61,7 +59,6 @@ void main() {
     ]) {
       expect(s, isNotEmpty);
     }
-    expect(en.libraryRecentDocuments, 'Recent Documents');
     expect(vi.searchSubtitle, 'Kho văn bản, tài liệu và giọng đọc AI');
     expect(en.quickScanSubtitle, 'Chụp & đọc');
   });

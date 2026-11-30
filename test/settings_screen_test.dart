@@ -233,7 +233,6 @@ void main() {
           themeModeController: ThemeModeController(ThemeMode.light),
           onOpenVoices: () => opened.add('voices'),
           onOpenEngines: () => opened.add('engines'),
-          onOpenHistory: () => opened.add('history'),
           onOpenVoiceClone: () => opened.add('clone'),
           onOpenWelcome: () => opened.add('welcome'),
         ),
@@ -243,14 +242,13 @@ void main() {
       'settings-engines',
       'settings-voice-clone',
       'settings-voices',
-      'settings-history',
       'settings-welcome',
     ]) {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.tap(find.byKey(Key(key)));
       await tester.pump();
     }
-    expect(opened, ['engines', 'clone', 'voices', 'history', 'welcome']);
+    expect(opened, ['engines', 'clone', 'voices', 'welcome']);
   });
 
   testWidgets('language flip re-renders the shell labels end to end', (
