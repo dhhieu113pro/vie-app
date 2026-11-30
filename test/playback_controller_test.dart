@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/widgets.dart' show Brightness, WidgetsBinding;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/media_notification.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/services/playback_buffer.dart';
+import 'package:vie_app/services/media_notification.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/playback_buffer.dart';
 
 import 'support/fakes.dart';
 

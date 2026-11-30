@@ -1,19 +1,19 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/app_shell.dart';
-import 'package:vieneu_app/l10n/locale_controller.dart';
-import 'package:vieneu_app/services/app_storage.dart';
-import 'package:vieneu_app/services/app_preferences.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/model_download.dart';
-import 'package:vieneu_app/services/online_catalog.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/services/setup_store.dart';
-import 'package:vieneu_app/services/voice_clone.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/app_shell.dart';
+import 'package:vie_app/l10n/locale_controller.dart';
+import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/app_preferences.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/online_catalog.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/setup_store.dart';
+import 'package:vie_app/services/voice_clone.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 /// Root widget: owns locale and theme controllers and configures MaterialApp.
 class App extends StatefulWidget {

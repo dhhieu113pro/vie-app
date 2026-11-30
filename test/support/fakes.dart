@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'dart:async';
 
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/voice_clone.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/voice_clone.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/playback.dart';
 
 Future<List<VoiceOption>> fakeVoiceCatalog() async => const [
       VoiceOption(id: 'F1', name: 'Ngọc Huyền', description: 'Nữ'),

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/locale_controller.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/screens/permissions_screen.dart';
-import 'package:vieneu_app/screens/settings_screen.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/l10n/locale_controller.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/screens/permissions_screen.dart';
+import 'package:vie_app/screens/settings_screen.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 const _channel = MethodChannel('vieneu/permissions');
 const _request = Key('permission-notifications-request');

@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/data/reader_examples.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/data/reader_examples.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/playback.dart';
 
 import 'support/fakes.dart';
 

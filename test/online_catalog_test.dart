@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/data/online.dart';
+import 'package:vie_app/data/online.dart';
 
 OnlineCatalog parse(String json) => OnlineCatalog.fromJson(jsonDecode(json));
 

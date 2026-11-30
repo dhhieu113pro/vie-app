@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/data/reader_examples.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/data/reader_examples.dart';
+import 'package:vie_app/services/playback.dart';
 
 /// Storage port so the store can be tested without touching the filesystem.
 abstract class LibraryStorage {

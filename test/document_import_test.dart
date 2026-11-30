@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/document_import.dart';
+import 'package:vie_app/services/document_import.dart';
 
 List<int> _epub(String html) {
   final archive = Archive();

@@ -4,9 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/native_reader.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/native_reader.dart';
+import 'package:vie_app/services/playback.dart';
 
 class FakeReader extends NativeReader {
   FakeReader(super.modelsRoot);

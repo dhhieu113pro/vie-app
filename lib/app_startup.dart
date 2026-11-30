@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 /// Keeps the square brand mark readable on small phones without crowding tablets.
 double splashLogoSize(BoxConstraints constraints) {

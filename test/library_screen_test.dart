@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/screens/library_screen.dart';
-import 'package:vieneu_app/screens/reader_screen.dart';
-import 'package:vieneu_app/services/library_store.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/screens/library_screen.dart';
+import 'package:vie_app/screens/reader_screen.dart';
+import 'package:vie_app/services/library_store.dart';
 
 import 'support/fakes.dart';
 

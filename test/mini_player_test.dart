@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/widgets/mini_player.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/widgets/mini_player.dart';
 
 import 'support/fakes.dart';
 

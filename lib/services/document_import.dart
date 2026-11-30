@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:vieneu_app/data/library.dart';
+import 'package:vie_app/data/library.dart';
 
 Future<LibraryBook?> pickLibraryDocument() async {
   final files = await FilePicker.pickFiles(

@@ -1,4 +1,4 @@
-package com.dhhieu113pro.vieneu_app
+package com.dhhieu113pro.vie_app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -216,8 +216,8 @@ class EngineDownloadService : Service() {
     }
 
     companion object {
-        const val OPEN = "com.dhhieu113pro.vieneu_app.OPEN_ENGINE_DOWNLOAD"
-        private const val CANCEL = "com.dhhieu113pro.vieneu_app.CANCEL_ENGINE_DOWNLOAD"
+        const val OPEN = "com.dhhieu113pro.vie_app.OPEN_ENGINE_DOWNLOAD"
+        private const val CANCEL = "com.dhhieu113pro.vie_app.CANCEL_ENGINE_DOWNLOAD"
         private const val CHANNEL = "engine_downloads"
         private const val NOTIFICATION = 2021
         private var current: Download? = null

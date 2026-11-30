@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:vieneu_app/app_brand.dart';
+import 'package:vie_app/app_brand.dart';
 
 /// UI copy for the app. Document content (Vietnamese sample text) is not here.
 class AppStrings {

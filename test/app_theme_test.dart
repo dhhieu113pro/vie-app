@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/theme/app_theme.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 void main() {
   test('light and dark themes use Vie tokens for the main surfaces', () {

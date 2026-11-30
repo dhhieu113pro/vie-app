@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
-import 'package:vieneu_app/widgets/document_audio_status.dart';
-import 'package:vieneu_app/widgets/document_updated_at.dart';
-import 'package:vieneu_app/widgets/playback_progress.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/design_tokens.dart';
+import 'package:vie_app/widgets/document_audio_status.dart';
+import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/playback_progress.dart';
 
 /// Persistent active-session bar floating above the bottom tab bar (Stitch).
 class MiniPlayer extends StatelessWidget {

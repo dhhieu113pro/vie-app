@@ -1,4 +1,4 @@
-package com.dhhieu113pro.vieneu_app
+package com.dhhieu113pro.vie_app
 
 import android.Manifest
 import android.app.Activity

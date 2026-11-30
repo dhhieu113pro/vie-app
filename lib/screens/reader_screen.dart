@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
-import 'package:vieneu_app/widgets/audio_export_dialog.dart';
-import 'package:vieneu_app/widgets/document_audio_status.dart';
-import 'package:vieneu_app/widgets/document_updated_at.dart';
-import 'package:vieneu_app/widgets/document_text_editor.dart';
-import 'package:vieneu_app/widgets/playback_settings_controls.dart';
-import 'package:vieneu_app/widgets/section_status.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/theme/design_tokens.dart';
+import 'package:vie_app/widgets/audio_export_dialog.dart';
+import 'package:vie_app/widgets/document_audio_status.dart';
+import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/document_text_editor.dart';
+import 'package:vie_app/widgets/playback_settings_controls.dart';
+import 'package:vie_app/widgets/section_status.dart';
 
 /// Document reading and full-text editing.
 class ReaderScreen extends StatefulWidget {

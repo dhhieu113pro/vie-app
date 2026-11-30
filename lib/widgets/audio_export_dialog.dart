@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/playback.dart';
 
 Future<void> showAudioExportDialog(
   BuildContext context,

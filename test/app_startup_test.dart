@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/app_startup.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/app_startup.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 double splashLogoSizeForTest(BoxConstraints constraints) =>
     splashLogoSize(constraints);

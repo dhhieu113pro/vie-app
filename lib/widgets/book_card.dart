@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/data/sample.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/data/sample.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 /// Stitch library card: cover with badges/progress plus title and metadata.
 class BookCard extends StatelessWidget {

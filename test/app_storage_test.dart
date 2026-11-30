@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/app_storage.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
+import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/cit_playback.dart';
 
 void main() {
   test(

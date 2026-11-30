@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/screens/library_screen.dart';
-import 'package:vieneu_app/screens/reader_screen.dart';
-import 'package:vieneu_app/services/app_preferences.dart';
-import 'package:vieneu_app/services/library_store.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/screens/library_screen.dart';
+import 'package:vie_app/screens/reader_screen.dart';
+import 'package:vie_app/services/app_preferences.dart';
+import 'package:vie_app/services/library_store.dart';
 
 void main() {
   testWidgets('English dark navigation and Reader stay usable at large text', (

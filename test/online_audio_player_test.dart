@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/data/online.dart';
-import 'package:vieneu_app/services/online_audio_player.dart';
+import 'package:vie_app/data/online.dart';
+import 'package:vie_app/services/online_audio_player.dart';
 
 class FakeBackend implements OnlineAudioBackend {
   final played = <List<String>>[];

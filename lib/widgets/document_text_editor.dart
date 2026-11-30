@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 class DocumentTextEditor extends StatelessWidget {
   const DocumentTextEditor({

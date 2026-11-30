@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 void main() {
   test('launch and reader share the dark canvas and neutral accents', () {

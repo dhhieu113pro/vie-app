@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/widgets/document_audio_status.dart';
-import 'package:vieneu_app/widgets/document_updated_at.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/widgets/document_audio_status.dart';
+import 'package:vie_app/widgets/document_updated_at.dart';
 
 /// Stitch audiobook library backed by the user's persisted documents.
 class LibraryScreen extends StatefulWidget {

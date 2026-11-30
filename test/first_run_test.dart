@@ -3,19 +3,19 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/data/reader_examples.dart';
-import 'package:vieneu_app/screens/home_scene.dart';
-import 'package:vieneu_app/screens/player_screen.dart';
-import 'package:vieneu_app/screens/reader_screen.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/screens/welcome_screen.dart';
-import 'package:vieneu_app/services/model_download.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/services/setup_store.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/data/reader_examples.dart';
+import 'package:vie_app/screens/home_scene.dart';
+import 'package:vie_app/screens/player_screen.dart';
+import 'package:vie_app/screens/reader_screen.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/screens/welcome_screen.dart';
+import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/setup_store.dart';
 
 import 'support/fakes.dart';
 

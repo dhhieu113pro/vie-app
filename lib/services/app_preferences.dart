@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 import 'playback.dart';
 

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/strings.dart';
+import 'package:vie_app/l10n/strings.dart';
 
 class DocumentUpdatedAt extends StatelessWidget {
   const DocumentUpdatedAt({

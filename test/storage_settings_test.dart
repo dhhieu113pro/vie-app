@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/services/app_storage.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/playback.dart';
 
 import 'support/fakes.dart';
 

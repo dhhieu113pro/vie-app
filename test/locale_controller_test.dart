@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/l10n/locale_controller.dart';
+import 'package:vie_app/l10n/locale_controller.dart';
 
 void main() {
   test('setLocale notifies listeners', () {

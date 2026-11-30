@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
-import 'package:vieneu_app/widgets/document_audio_status.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/design_tokens.dart';
+import 'package:vie_app/widgets/document_audio_status.dart';
 
 /// The same document timeline drives both player sizes.
 class PlaybackProgress extends StatefulWidget {

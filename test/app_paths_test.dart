@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/app_paths.dart';
+import 'package:vie_app/services/app_paths.dart';
 
 void main() {
   test('pickWritableRoot skips unwritable candidates', () async {

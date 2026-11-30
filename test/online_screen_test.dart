@@ -7,12 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/screens/online_screen.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/online_audio_player.dart';
-import 'package:vieneu_app/services/online_catalog.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/screens/online_screen.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/online_audio_player.dart';
+import 'package:vie_app/services/online_catalog.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 import 'support/fakes.dart';
 

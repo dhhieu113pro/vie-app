@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/platform_audio.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/services/platform_audio.dart';
+import 'package:vie_app/services/playback.dart';
 
 void main() {
   test('adapters satisfy the playback ports', () {

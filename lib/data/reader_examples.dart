@@ -1,6 +1,6 @@
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/services/playback.dart';
 
 typedef _WelcomeExample = ({String title, String text});
 

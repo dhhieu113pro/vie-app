@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/data/online.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/online_audio_player.dart';
-import 'package:vieneu_app/services/online_catalog.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/data/online.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/online_audio_player.dart';
+import 'package:vie_app/services/online_catalog.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 enum _View { loading, error, list, detail }
 

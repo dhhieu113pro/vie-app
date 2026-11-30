@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/screens/voice_list_screen.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/voice_profiles.dart';
+import 'package:vie_app/screens/voice_list_screen.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/voice_profiles.dart';
 
 void main() {
   testWidgets('Kokoro voices show generated portraits and filter by gender', (

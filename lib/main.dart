@@ -6,25 +6,25 @@ import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:vieneu_app/app.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/app_startup.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/services/android_engine_download.dart';
-import 'package:vieneu_app/services/app_paths.dart';
-import 'package:vieneu_app/services/app_preferences.dart';
-import 'package:vieneu_app/services/app_storage.dart';
-import 'package:vieneu_app/services/engine_pack_download.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/native_reader.dart';
-import 'package:vieneu_app/services/media_notification.dart';
-import 'package:vieneu_app/services/platform_audio.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/services/playback_buffer.dart';
-import 'package:vieneu_app/services/setup_store.dart';
-import 'package:vieneu_app/services/voice_clone.dart';
+import 'package:vie_app/app.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/app_startup.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/services/android_engine_download.dart';
+import 'package:vie_app/services/app_paths.dart';
+import 'package:vie_app/services/app_preferences.dart';
+import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/engine_pack_download.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/native_reader.dart';
+import 'package:vie_app/services/media_notification.dart';
+import 'package:vie_app/services/platform_audio.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/playback_buffer.dart';
+import 'package:vie_app/services/setup_store.dart';
+import 'package:vie_app/services/voice_clone.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -143,7 +143,7 @@ Future<App> _loadApp(DateTime startedAt) async {
         artworkLoader: () => ReadingMediaHandler.loadArtwork(support),
       ),
       config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.dhhieu113pro.vieneu_app.playback',
+        androidNotificationChannelId: 'com.dhhieu113pro.vie_app.playback',
         androidNotificationChannelName: '$appName playback',
         androidResumeOnClick: false,
       ),

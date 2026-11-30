@@ -4,12 +4,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/screens/create_voice_screen.dart';
-import 'package:vieneu_app/screens/record_voice_screen.dart';
-import 'package:vieneu_app/screens/voice_clone_screen.dart';
-import 'package:vieneu_app/screens/voice_list_screen.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/voice_clone.dart';
+import 'package:vie_app/screens/create_voice_screen.dart';
+import 'package:vie_app/screens/record_voice_screen.dart';
+import 'package:vie_app/screens/voice_clone_screen.dart';
+import 'package:vie_app/screens/voice_list_screen.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/voice_clone.dart';
 
 import 'support/fakes.dart';
 

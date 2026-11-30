@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
-import 'package:vieneu_app/services/online_catalog.dart';
+import 'package:vie_app/services/online_catalog.dart';
 
 const body = '{"version":1,"documents":[{"id":"a","title":"A","sections":[]}]}';
 

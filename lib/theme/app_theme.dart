@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 /// Shared monochrome theme for Vie.
 class AppTheme {

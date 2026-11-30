@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:vieneu_app/app_brand.dart';
+import 'package:vie_app/app_brand.dart';
 
 import 'playback.dart';
 

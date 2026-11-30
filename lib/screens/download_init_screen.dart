@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/model_download.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/model_download.dart';
 
 class DownloadInitScreen extends StatefulWidget {
   const DownloadInitScreen({

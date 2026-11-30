@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/app_preferences.dart';
+import 'package:vie_app/services/app_preferences.dart';
 
 Future<File> emptyPrefs() async {
   final dir = await Directory.systemTemp.createTemp('vieneu-prefs-');

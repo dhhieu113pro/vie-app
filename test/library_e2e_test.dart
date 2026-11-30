@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app_shell.dart';
-import 'package:vieneu_app/data/library.dart';
-import 'package:vieneu_app/l10n/locale_controller.dart';
-import 'package:vieneu_app/screens/player_screen.dart';
-import 'package:vieneu_app/services/library_store.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/app_shell.dart';
+import 'package:vie_app/data/library.dart';
+import 'package:vie_app/l10n/locale_controller.dart';
+import 'package:vie_app/screens/player_screen.dart';
+import 'package:vie_app/services/library_store.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 import 'support/fakes.dart';
 

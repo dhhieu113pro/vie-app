@@ -1,14 +1,14 @@
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
-import 'package:vieneu_app/widgets/audio_export_dialog.dart';
-import 'package:vieneu_app/widgets/document_updated_at.dart';
-import 'package:vieneu_app/widgets/playback_progress.dart';
-import 'package:vieneu_app/widgets/section_status.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/design_tokens.dart';
+import 'package:vie_app/widgets/audio_export_dialog.dart';
+import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/playback_progress.dart';
+import 'package:vie_app/widgets/section_status.dart';
 
 /// Stitch "Text Reader - Active Playback" as a full-screen, minimizable player.
 class PlayerScreen extends StatelessWidget {

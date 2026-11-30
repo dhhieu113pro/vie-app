@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/services/setup_store.dart';
+import 'package:vie_app/services/setup_store.dart';
 
 void main() {
   test('FileSetupStore persists completion across instances', () async {

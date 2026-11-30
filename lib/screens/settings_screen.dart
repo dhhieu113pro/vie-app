@@ -1,15 +1,15 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/l10n/locale_controller.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/screens/permissions_screen.dart';
-import 'package:vieneu_app/screens/storage_screen.dart';
-import 'package:vieneu_app/services/app_storage.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/services/playback_buffer.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/l10n/locale_controller.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/screens/permissions_screen.dart';
+import 'package:vie_app/screens/storage_screen.dart';
+import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/playback_buffer.dart';
+import 'package:vie_app/theme/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({

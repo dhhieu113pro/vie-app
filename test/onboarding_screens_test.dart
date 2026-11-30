@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/screens/download_init_screen.dart';
-import 'package:vieneu_app/screens/welcome_screen.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/model_download.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/screens/download_init_screen.dart';
+import 'package:vie_app/screens/welcome_screen.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/playback.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 

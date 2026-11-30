@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/playback.dart';
-import 'package:vieneu_app/widgets/document_text_editor.dart';
-import 'package:vieneu_app/widgets/playback_settings_controls.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/widgets/document_text_editor.dart';
+import 'package:vie_app/widgets/playback_settings_controls.dart';
 
 class HomeScene extends StatefulWidget {
   const HomeScene({

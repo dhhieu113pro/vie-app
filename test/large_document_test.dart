@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vieneu_app/screens/player_screen.dart';
-import 'package:vieneu_app/screens/reader_screen.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/screens/player_screen.dart';
+import 'package:vie_app/screens/reader_screen.dart';
+import 'package:vie_app/services/playback.dart';
 
 import 'support/fakes.dart';
 

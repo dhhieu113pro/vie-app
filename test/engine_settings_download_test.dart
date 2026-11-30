@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/screens/engine_settings_screen.dart';
-import 'package:vieneu_app/services/android_engine_download.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/model_download.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/screens/engine_settings_screen.dart';
+import 'package:vie_app/services/android_engine_download.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/playback.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

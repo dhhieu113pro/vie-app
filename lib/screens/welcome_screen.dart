@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/app_brand.dart';
-import 'package:vieneu_app/l10n/strings.dart';
-import 'package:vieneu_app/services/android_engine_download.dart';
-import 'package:vieneu_app/services/cit_playback.dart';
-import 'package:vieneu_app/services/engine_packs.dart';
-import 'package:vieneu_app/services/model_download.dart';
-import 'package:vieneu_app/services/playback.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/services/android_engine_download.dart';
+import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/playback.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({

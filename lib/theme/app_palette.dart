@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 /// Resolves Vie’s color roles against the active theme brightness.
 ///

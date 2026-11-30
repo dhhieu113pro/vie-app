@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:vieneu_app/app_brand.dart';
+import 'package:vie_app/app_brand.dart';
 
 import 'playback_buffer.dart';
 import 'voice_profiles.dart';

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vieneu_app/theme/app_palette.dart';
-import 'package:vieneu_app/theme/app_theme.dart';
-import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vie_app/theme/app_palette.dart';
+import 'package:vie_app/theme/app_theme.dart';
+import 'package:vie_app/theme/design_tokens.dart';
 
 Future<AppPalette> _paletteFor(WidgetTester tester, ThemeData theme) async {
   await tester.pumpWidget(const SizedBox.shrink());
