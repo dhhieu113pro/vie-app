@@ -65,14 +65,14 @@ Capabilities in Xcode, then run `flutter run -d '<device-id>'`.
 ### Use prebuilt iOS runtime files
 
 The public [Vie core workflow](https://github.com/dhhieu113pro/vie/actions/workflows/core.yml)
-publishes the archive and XCFramework together. Use a successful run that
-matches the pinned Vie source in the setup script. If the artifact has
-expired, build from source using the commands above.
+publishes the archive and XCFramework together. The run below packages
+the pinned Vie runtime used by this app. If the artifact has expired, build
+from source using the commands above.
 
 ```sh
 native="$(mktemp -d)"
 artifact=vie-ios-simulator-runtime
-gh run download '<Vie-run-id>' -R dhhieu113pro/vie -n "$artifact" -D "$native"
+gh run download 46385566778 -R dhhieu113pro/vie -n "$artifact" -D "$native"
 tar -xzf "$native/$artifact.tar.gz" -C "$native"
 scripts/prepare-vie.sh ios-simulator "$native"
 ```
