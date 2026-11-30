@@ -106,6 +106,12 @@ For an iPhone build, choose `vie-ios-device-runtime` and `ios-device`.
 Open Vie and install an engine through its setup screen to generate speech.
 Android packages with ID `com.dhhieu113pro.vie_app` have their own app data.
 
+## Community tab
+
+The online catalog is hidden by default. Pass
+`--dart-define=VIE_ENABLE_ONLINE_TAB=true` to `flutter run` or
+`flutter build` to enable the Community tab.
+
 ## Checks
 
 ```sh

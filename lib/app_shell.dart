@@ -37,8 +37,10 @@ import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/mini_player.dart';
 
-/// Stitch four-tab shell with a persistent mini-player above the tab bar.
+/// App navigation with a persistent mini-player above the tab bar.
 class AppShell extends StatefulWidget {
+  static const onlineTabEnabled = bool.fromEnvironment('VIE_ENABLE_ONLINE_TAB');
+
   const AppShell({
     super.key,
     required this.localeController,
@@ -106,7 +108,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     if (Platform.isAndroid) AndroidEngineDownloadClient.listen();
-    _onlinePlayer.dispose();
+    if (AppShell.onlineTabEnabled) _onlinePlayer.dispose();
     super.dispose();
   }
 
@@ -686,7 +688,7 @@ class _AppShellState extends State<AppShell> {
     final tabs = [
       (Icons.home_outlined, s.tabHome),
       (Icons.local_library, s.tabLibrary),
-      (Icons.public, s.tabSearch),
+      if (AppShell.onlineTabEnabled) (Icons.public, s.tabSearch),
       (Icons.settings, s.tabSettings),
     ];
     final playback = widget.playback;
@@ -735,20 +737,21 @@ class _AppShellState extends State<AppShell> {
                         onPlayDocument: playback == null ? null : _playDocument,
                         playback: playback,
                       ),
-                      OnlineScreen(
-                        locale: locale,
-                        client: widget.onlineCatalogClient ??
-                            OnlineCatalogClient(),
-                        store: _libraryStore,
-                        player: _onlinePlayer,
-                        downloadDir: widget.storage?.support,
-                        onMessage: (message) {
-                          if (!mounted) return;
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(SnackBar(content: Text(message)));
-                        },
-                      ),
+                      if (AppShell.onlineTabEnabled)
+                        OnlineScreen(
+                          locale: locale,
+                          client:
+                              widget.onlineCatalogClient ?? OnlineCatalogClient(),
+                          store: _libraryStore,
+                          player: _onlinePlayer,
+                          downloadDir: widget.storage?.support,
+                          onMessage: (message) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(SnackBar(content: Text(message)));
+                          },
+                        ),
                       SettingsScreen(
                         storage: widget.storage,
                         bufferSettings: widget.playback?.bufferSettings,
@@ -811,6 +814,7 @@ class _AppShellState extends State<AppShell> {
                           ),
                         ),
                       _Tab(
+                        flex: i == 2 && !AppShell.onlineTabEnabled ? 2 : 1,
                         icon: tabs[i].$1,
                         label: tabs[i].$2,
                         selected: i == _index,
@@ -834,12 +838,14 @@ class _AppShellState extends State<AppShell> {
 
 class _Tab extends StatelessWidget {
   const _Tab({
+    required this.flex,
     required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
+  final int flex;
   final IconData icon;
   final String label;
   final bool selected;
@@ -850,6 +856,7 @@ class _Tab extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final foreground = selected ? colors.primary : colors.onSurfaceVariant;
     return Expanded(
+      flex: flex,
       child: Semantics(
         label: label,
         selected: selected,

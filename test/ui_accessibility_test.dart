@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/app.dart';
+import 'package:vie_app/app_shell.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/screens/library_screen.dart';
 import 'package:vie_app/screens/reader_screen.dart';
@@ -43,7 +44,12 @@ void main() {
 
     await tester.pumpWidget(App(libraryStore: store, preferences: preferences));
     await tester.pumpAndSettle();
-    for (final label in ['Read', 'On Device', 'Community', 'Settings']) {
+    for (final label in [
+      'Read',
+      'On Device',
+      if (AppShell.onlineTabEnabled) 'Community',
+      'Settings',
+    ]) {
       final tab = find.byKey(ValueKey(label));
       expect(tester.getSize(tab).height, greaterThanOrEqualTo(48));
       expect(Theme.of(tester.element(tab)).brightness, Brightness.dark);

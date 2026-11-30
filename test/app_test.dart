@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:vie_app/app.dart';
+import 'package:vie_app/app_shell.dart';
 import 'package:vie_app/screens/create_voice_screen.dart';
 import 'package:vie_app/screens/home_scene.dart';
 import 'package:vie_app/screens/player_screen.dart';
@@ -21,12 +22,19 @@ import 'package:vie_app/services/online_catalog.dart';
 
 import 'support/fakes.dart';
 
+const tabLabels = [
+  'Đọc',
+  'Trên thiết bị',
+  if (AppShell.onlineTabEnabled) 'Cộng đồng',
+  'Cài đặt',
+];
+
 Finder shellStack() => find.byWidgetPredicate(
-      (w) => w is IndexedStack && w.children.length == 4,
+      (w) => w is IndexedStack && w.children.length == tabLabels.length,
     );
 
 void main() {
-  testWidgets('shell uses the four Stitch tabs in order, with dark default',
+  testWidgets('shell respects the Community flag and keeps Add centered',
       (tester) async {
     await tester.pumpWidget(const App());
     final labels = <String>[];
@@ -36,7 +44,11 @@ void main() {
         labels.add(s);
       }
     }
-    expect(labels, ['Đọc', 'Trên thiết bị', 'Cộng đồng', 'Cài đặt']);
+    expect(labels, tabLabels);
+    expect(
+      find.byType(OnlineScreen, skipOffstage: false),
+      AppShell.onlineTabEnabled ? findsOneWidget : findsNothing,
+    );
     final plus = tester.getCenter(find.byKey(const Key('nav-add-document')));
     expect(plus.dx, tester.getSize(find.byType(Scaffold)).width / 2);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -93,7 +105,7 @@ void main() {
     await tester.pumpWidget(App(playback: playback));
 
     final miniPlayer = find.byType(MiniPlayer);
-    for (final tab in ['Đọc', 'Trên thiết bị', 'Cộng đồng', 'Cài đặt']) {
+    for (final tab in tabLabels) {
       await tester.tap(find.text(tab));
       await tester.pumpAndSettle();
       expect(miniPlayer, findsNothing);
@@ -105,7 +117,7 @@ void main() {
     await playback.playDocument();
     await tester.pumpAndSettle();
     expect(miniPlayer, findsNothing);
-    await tester.tap(find.text('Cộng đồng'));
+    await tester.tap(find.text('Cài đặt'));
     await tester.pumpAndSettle();
     expect(miniPlayer, findsOneWidget);
 
@@ -118,17 +130,16 @@ void main() {
     expect(miniPlayer, findsNothing);
   });
 
-  testWidgets('tab switching keeps all four screens mounted', (tester) async {
+  testWidgets('tab switching keeps enabled screens mounted', (tester) async {
     await tester.pumpWidget(const App());
-    final finder = find.byWidgetPredicate(
-      (w) => w is IndexedStack && w.children.length == 4,
-    );
+    final finder = shellStack();
     expect(finder, findsOneWidget);
     await tester.tap(find.text('Cài đặt'));
     await tester.pumpAndSettle();
     final stack = tester.widget<IndexedStack>(finder);
-    expect(stack.children.length, 4);
-    expect(stack.index, 3);
+    expect(stack.children.length, tabLabels.length);
+    expect(stack.index, tabLabels.length - 1);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('player opened from Settings minimizes back to Settings',
@@ -151,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayerScreen), findsNothing);
     expect(find.byType(MiniPlayer), findsOneWidget);
-    expect(tester.widget<IndexedStack>(shellStack()).index, 3);
+    expect(tester.widget<IndexedStack>(shellStack()).index, tabLabels.length - 1);
   });
 
   testWidgets('player pencil edits directly and confirms discarding changes',
@@ -421,18 +432,29 @@ void main() {
     expect(tester.widget<TextField>(input).controller!.text, 'Một đoạn. Hai đoạn.');
   });
 
-  testWidgets('Community tab shows the shared catalog', (tester) async {
+  testWidgets('Community fetches the shared catalog only when enabled', (
+    tester,
+  ) async {
+    var requests = 0;
     final client = OnlineCatalogClient(
-      client: MockClient((request) async => Response(
+      client: MockClient((request) async {
+        requests++;
+        return Response(
           '{"version":1,"documents":[{"id":"shared","title":"Truyện chia sẻ","sections":[]}]}',
           200,
-          headers: const {'content-type': 'application/json; charset=utf-8'})),
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
     );
     await tester.pumpWidget(App(onlineCatalogClient: client));
-    await tester.tap(find.text('Cộng đồng'));
     await tester.pumpAndSettle();
-    expect(find.byType(OnlineScreen), findsOneWidget);
-    expect(find.byKey(const Key('online-card-shared')), findsOneWidget);
-    expect(find.byIcon(Icons.history), findsNothing);
+    expect(requests, AppShell.onlineTabEnabled ? 1 : 0);
+    if (AppShell.onlineTabEnabled) {
+      await tester.tap(find.text('Cộng đồng'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnlineScreen), findsOneWidget);
+      expect(find.byKey(const Key('online-card-shared')), findsOneWidget);
+      expect(find.byIcon(Icons.history), findsNothing);
+    }
   });
 }
