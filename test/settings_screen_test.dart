@@ -61,7 +61,7 @@ void main() {
   });
 
   testWidgets(
-    'Settings defaults paragraph pauses to 3 seconds and can change them',
+    'Settings defaults paragraph pauses to 1 second and can change them',
     (tester) async {
       final playback = PlaybackController(
         synthesis: FakeSynthesisClient(),
@@ -82,7 +82,7 @@ void main() {
       expect(find.byKey(const Key('settings-reading-speed')), findsNothing);
       expect(find.text('Pause between paragraphs'), findsOneWidget);
       final pause = find.byKey(const Key('settings-paragraph-pause'));
-      expect(tester.widget<DropdownButton<int>>(pause).value, 3);
+      expect(tester.widget<DropdownButton<int>>(pause).value, 1);
       await tester.tap(pause);
       await tester.pumpAndSettle();
       await tester.tap(find.text('5 s').last);
@@ -101,7 +101,7 @@ void main() {
       addTearDown(() => directory.delete(recursive: true));
       final file = File('${directory.path}/preferences.json');
       final settings = await AppPreferences.load(file);
-      expect(settings.paragraphPauseSeconds, 3);
+      expect(settings.paragraphPauseSeconds, 1);
       await settings.save(const Locale('en'), ThemeMode.dark, 1.5, 0);
       final restored = await AppPreferences.load(file);
       expect(restored.locale.languageCode, 'en');

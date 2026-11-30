@@ -364,7 +364,7 @@ void main() {
     for (final action in ['copy', 'paste', 'clear']) {
       expect(find.byKey(Key('home-editor-$action')), findsOneWidget);
     }
-    expect(playback.paragraphPauseSeconds, 3);
+    expect(playback.paragraphPauseSeconds, 1);
     expect(tester.widget<FilledButton>(play).onPressed, isNull);
     final homeSpeed = find.byKey(const Key('home-speed'));
     await tester.ensureVisible(homeSpeed);

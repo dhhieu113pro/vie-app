@@ -23,7 +23,7 @@ void main() {
     expect(find.text('Đọc văn bản'), findsOneWidget);
     expect(find.text('1.00x'), findsOneWidget);
     expect(find.text('Ngắt đoạn'), findsOneWidget);
-    expect(find.text('3 s'), findsOneWidget);
+    expect(find.text('1 s'), findsOneWidget);
     expect(find.text('0 ký tự'), findsOneWidget);
     expect(find.byKey(const Key('reader-examples')), findsNothing);
     expect(find.byKey(const Key('play-toggle')), findsOneWidget);

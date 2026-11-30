@@ -196,7 +196,7 @@ enum ReaderEngine {
 
 /// The single source of truth for Reader, Player, MiniPlayer and History.
 class PlaybackController extends ChangeNotifier {
-  static const defaultParagraphPauseSeconds = 3;
+  static const defaultParagraphPauseSeconds = 1;
   static const paragraphPauseOptions = [0, 1, 2, 3, 5];
   static const speeds = [0.75, 0.90, 1.0, 1.10, 1.25, 1.5, 1.75, 2.0];
 
