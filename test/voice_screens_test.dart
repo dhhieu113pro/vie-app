@@ -53,8 +53,6 @@ void main() {
     expect(find.text('Quốc Tuấn'), findsNothing);
     await tester.tap(find.text('Ngọc Huyền'));
     await tester.pumpAndSettle();
-    expect(id, isNull);
-    await tester.tap(find.byKey(const Key('voice-select')));
     expect(id, 'ngoc_huyen');
   });
 

@@ -251,7 +251,6 @@ class AppStrings {
   String get voiceBrowseTab => _t('voiceBrowseTab');
   String get voiceSearchTab => _t('voiceSearchTab');
   String get voiceFiltersTab => _t('voiceFiltersTab');
-  String get voiceSelect => _t('voiceSelect');
   String get voicePreview => _t('voicePreview');
   String get voiceStopPreview => _t('voiceStopPreview');
   String get voiceLoadingPreview => _t('voiceLoadingPreview');
@@ -532,7 +531,6 @@ const Map<String, String> _enStrings = {
   'voiceBrowseTab': 'Browse',
   'voiceSearchTab': 'Search',
   'voiceFiltersTab': 'Filters',
-  'voiceSelect': 'Select',
   'voicePreview': 'Play sample',
   'voiceStopPreview': 'Stop sample',
   'voiceLoadingPreview': 'Preparing sample',
@@ -811,7 +809,6 @@ const Map<String, String> _viStrings = {
   'voiceBrowseTab': 'Duyệt',
   'voiceSearchTab': 'Tìm kiếm',
   'voiceFiltersTab': 'Bộ lọc',
-  'voiceSelect': 'Chọn giọng',
   'voicePreview': 'Nghe thử',
   'voiceStopPreview': 'Dừng nghe thử',
   'voiceLoadingPreview': 'Đang tạo giọng mẫu',

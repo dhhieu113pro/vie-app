@@ -82,6 +82,10 @@ void main() {
     expect(playback.readerEngine, ReaderEngine.kokoro);
     expect(find.text('Cần cài đặt mô hình cho Supertonic 3.'), findsOneWidget);
     expect(find.text('Tải mô hình'), findsOneWidget);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text('Cần cài đặt mô hình cho Supertonic 3.'), findsNothing);
+    expect(find.text('Tải mô hình'), findsNothing);
 
     expect(playback.voiceDisplayName, 'Hana');
     await tester.tap(find.byKey(const ValueKey('Giọng đọc')));
@@ -100,13 +104,14 @@ void main() {
     expect(playback.readerEngine, ReaderEngine.kokoro);
     expect(find.text('Kokoro'), findsOneWidget);
     expect(find.text('Ngọc Huyền'), findsNothing);
-    await tester.tap(find.text('Emma'));
+    await tester.tap(find.byKey(const Key('voice-preview-bf_emma')));
     await tester.pump();
     expect(synthesis.voiceId, 'bf_emma');
     expect(synthesis.language, 'en-gb');
     expect(playback.selectedVoiceId, 'af_heart');
-    await tester.tap(find.byKey(const Key('voice-select')));
+    await tester.tap(find.text('Emma'));
     await tester.pumpAndSettle();
+    expect(playback.selectedVoiceId, 'bf_emma');
 
     await playback.generateSection(0);
     expect(synthesis.voiceId, 'bf_emma');
@@ -197,8 +202,6 @@ void main() {
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('voice-row-M1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(picked, 'Mạnh Dũng');
     expect(pickedId, 'M1');

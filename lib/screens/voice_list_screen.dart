@@ -47,7 +47,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
   final _search = TextEditingController();
   _VoiceView _view = _VoiceView.browse;
   VoiceGender? _gender;
-  VoiceOption? _candidate;
+  String? _previewVoiceId;
   Object? _previewRequest;
   AudioPlayer? _player;
   bool _sampleReady = false;
@@ -67,6 +67,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
 
   void _stopPreview() {
     _previewRequest = null;
+    _previewVoiceId = null;
     _sampleReady = false;
     final player = _player;
     _player = null;
@@ -74,16 +75,19 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
   }
 
   Future<void> _preview(VoiceOption voice) async {
-    final stop = _previewRequest != null && _candidate?.id == voice.id;
+    final load = widget.loadPreview;
+    if (load == null) return;
+
+    final stop = _previewVoiceId == voice.id;
+    final request = Object();
     setState(() {
       _stopPreview();
-      _candidate = voice;
+      if (!stop) {
+        _previewVoiceId = voice.id;
+        _previewRequest = request;
+      }
     });
-    final load = widget.loadPreview;
-    if (stop || load == null) return;
-
-    final request = Object();
-    setState(() => _previewRequest = request);
+    if (stop) return;
     try {
       final path = await load(voice);
       if (_previewRequest != request) return;
@@ -231,12 +235,6 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
         final text = '${voice.name} ${voice.id} ${voice.description}';
         return _searchKey(text).contains(query);
       }).toList();
-      final candidate = _candidate;
-      final canSelect =
-          candidate != null &&
-          candidate.id != widget.selectedVoiceId &&
-          visible.contains(candidate) &&
-          widget.onSelectVoice != null;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -261,25 +259,6 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
                         _voiceRow(visible[index], strings),
                   ),
           ),
-          if (widget.onSelectVoice != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: FilledButton(
-                key: const Key('voice-select'),
-                onPressed: canSelect
-                    ? () {
-                        FocusScope.of(context).unfocus();
-                        setState(_stopPreview);
-                        widget.onSelectVoice!(candidate);
-                      }
-                    : null,
-                child: Text(
-                  candidate != null && candidate.id == widget.selectedVoiceId
-                      ? strings.selectedVoice
-                      : strings.voiceSelect,
-                ),
-              ),
-            ),
         ],
       );
     },
@@ -332,8 +311,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
 
   Widget _voiceRow(VoiceOption voice, AppStrings strings) {
     final active = widget.selectedVoiceId == voice.id;
-    final candidate = _candidate?.id == voice.id;
-    final previewing = candidate && _previewRequest != null;
+    final previewing = _previewVoiceId == voice.id;
     final description = voice.description;
     return ListTile(
       key: Key('voice-row-${voice.id}'),
@@ -357,15 +335,16 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
             : description,
       ),
       selected: active,
-      tileColor: candidate
+      tileColor: previewing
           ? Theme.of(context).colorScheme.surfaceContainer
           : null,
-      selectedTileColor: candidate
+      selectedTileColor: previewing
           ? Theme.of(context).colorScheme.surfaceContainer
           : null,
       trailing: widget.loadPreview == null
           ? null
           : IconButton(
+              key: Key('voice-preview-${voice.id}'),
               tooltip: previewing
                   ? strings.voiceStopPreview
                   : strings.voicePreview,
@@ -384,9 +363,13 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
                           : Icons.play_circle_outline,
                     ),
             ),
-      onTap: widget.onSelectVoice == null && widget.loadPreview == null
+      onTap: widget.onSelectVoice == null
           ? null
-          : () => _preview(voice),
+          : () {
+              FocusScope.of(context).unfocus();
+              setState(_stopPreview);
+              widget.onSelectVoice!(voice);
+            },
     );
   }
 }

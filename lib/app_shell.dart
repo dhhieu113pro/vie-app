@@ -31,6 +31,7 @@ import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
+import 'package:vie_app/services/voice_profiles.dart';
 import 'package:vie_app/theme/app_theme.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/design_tokens.dart';
@@ -443,6 +444,7 @@ class _AppShellState extends State<AppShell> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
+          showCloseIcon: missing,
           content: Text(
             missing
                 ? '${s.engineMissing} ${engine.label}.'
@@ -562,11 +564,8 @@ class _AppShellState extends State<AppShell> {
               ? null
               : (voice) async {
                   final language = engine?.languageFor(voice.id) ?? 'vi';
-                  final sample = language == 'vi'
-                      ? 'Xin chào! Đây là giọng đọc mẫu của tôi.'
-                      : 'Hello! This is a sample of my reading voice.';
                   final audio = await playback.synthesis.generate(
-                    sample,
+                    voicePreviewText(voice.id, voice.name, language: language),
                     voiceId: voice.id,
                     voiceName: voice.name,
                     language: language,

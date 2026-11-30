@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/native_reader.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/voice_profiles.dart';
 
 class FakeReader extends NativeReader {
   FakeReader(super.modelsRoot);
@@ -64,16 +65,21 @@ void main() {
     await file.writeAsString('');
   }
 
+  LocalSynthesisClient openClient(
+    FakeReader reader, {
+    ReaderEngine engine = ReaderEngine.vieneu,
+  }) => LocalSynthesisClient(
+    native: reader,
+    support: root,
+    initialEngine: engine,
+    audioDir: Directory('${root.path}/audio'),
+    cacheDir: Directory('${root.path}/cache'),
+  );
+
   setUp(() async {
     root = await Directory.systemTemp.createTemp('local-reader-test-');
     native = FakeReader(root);
-    client = LocalSynthesisClient(
-      native: native,
-      support: root,
-      initialEngine: ReaderEngine.vieneu,
-      audioDir: Directory('${root.path}/audio'),
-      cacheDir: Directory('${root.path}/cache'),
-    );
+    client = openClient(native);
     history = LocalHistoryStore(root);
   });
 
@@ -117,6 +123,30 @@ void main() {
       expect(native.calls.last.$1, 'supertonic-3');
     },
   );
+
+  test('a named voice preview is reused after reopening the cache', () async {
+    Future<AudioAsset> preview(LocalSynthesisClient client) => client.generate(
+      voicePreviewText('F2', 'Clara', language: 'en'),
+      voiceId: 'F2',
+      voiceName: 'Clara',
+      language: 'en',
+    );
+
+    final first = await preview(
+      openClient(native, engine: ReaderEngine.supertonic),
+    );
+    expect(
+      native.calls.single.$2,
+      "Hi, hello! I'm Clara. A bright blue kite floated above the rooftops.",
+    );
+
+    final reopenedReader = FakeReader(root);
+    final replay = await preview(
+      openClient(reopenedReader, engine: ReaderEngine.supertonic),
+    );
+    expect(replay.localPath, first.localPath);
+    expect(reopenedReader.calls, isEmpty);
+  });
 
   test('converts native PCM chunks to one cached PCM16 WAV', () async {
     await touch('moss_onnx/moss_audio_tokenizer_decode_step.onnx');
