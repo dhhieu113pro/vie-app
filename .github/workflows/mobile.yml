@@ -1,0 +1,90 @@
+name: Vie app mobile
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub --reporter expanded
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev cmake
+          sdkmanager 'ndk;27.2.12479018'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - run: scripts/prepare-vie.sh android
+      - run: flutter build apk --debug --no-pub --target-platform android-arm64
+      - name: Check the packaged runtime
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile('build/app/outputs/flutter-apk/app-debug.apk') as apk:
+              for library in ('libvieffi.so', 'libonnxruntime.so', 'libsea_g2p_rs.so', 'libc++_shared.so'):
+                  assert apk.getinfo('lib/arm64-v8a/' + library).file_size > 0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vie-app-android-arm64-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS Simulator and device builds
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - run: flutter pub get --enforce-lockfile
+      - run: scripts/prepare-vie.sh ios-simulator
+      - run: flutter build ios --simulator --debug --no-pub
+      - name: Launch the simulator build
+        run: |
+          simulator=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          print(next(device["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items()
+                     if ".iOS-" in runtime for device in devices
+                     if device["name"].startswith("iPhone")))
+          ')
+          app=build/ios/iphonesimulator/Runner.app
+          test -s "$app/Frameworks/onnxruntime.framework/onnxruntime"
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
+          xcrun simctl install "$simulator" "$app"
+          xcrun simctl launch "$simulator" com.vieneu.vieneuApp
+      - run: scripts/prepare-vie.sh ios-device
+      - run: flutter build ios --release --no-pub --no-codesign
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/vie-app-ios-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vie-app-ios-unsigned
+          path: build/vie-app-ios-unsigned.zip
+          if-no-files-found: error

@@ -1,0 +1,93 @@
+# Vie app
+
+The standalone Flutter app for Vie. It uses the
+[public Vie core](https://github.com/dhhieu113pro/vie) through the
+`libvieffi` reader ABI. Install Flutter 3.50.1 and run
+`flutter pub get --enforce-lockfile` from this repository.
+
+## Android
+
+For a source build, use Linux x64 with the Android SDK and NDK
+27.2.12479018, Rust with the `aarch64-linux-android` target, CMake and
+libclang. Set `ANDROID_NDK_HOME` to the NDK directory.
+
+```sh
+scripts/prepare-vie.sh android
+flutter build apk --debug --target-platform android-arm64
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+On Termux or another Flutter host, stage the ARM64 runtime built by the
+pinned public Vie workflow. Use the source build if the artifact has expired.
+
+```sh
+native="$(mktemp -d)"
+gh run download 46381525707 -R dhhieu113pro/vie -n vie-aarch64-linux-android -D "$native"
+scripts/prepare-vie.sh android "$native"
+flutter build apk --debug --target-platform android-arm64
+```
+
+## iOS
+
+Use macOS with Xcode, Flutter, Rust, and CMake. An Apple Silicon Mac can
+build and run the ARM64 iPhone simulator. The setup script fetches a pinned
+Vie checkout and uses its build script to stage two items in
+`ios/Runner/Frameworks`:
+
+- `iphoneos/libvieffi.a` for a physical device, or
+  `iphonesimulator/libvieffi.a` for the ARM64 simulator.
+- `onnxruntime.xcframework`, provided by the pinned ONNX Runtime 1.24.3
+  package. Xcode embeds the slice for the selected target.
+
+### Simulator
+
+```sh
+rustup target add aarch64-apple-ios-sim
+scripts/prepare-vie.sh ios-simulator
+flutter build ios --simulator --debug
+open -a Simulator
+flutter devices
+```
+
+Run `flutter run -d '<simulator-id>'` using the simulator ID listed by Flutter.
+
+### Device
+
+```sh
+rustup target add aarch64-apple-ios
+scripts/prepare-vie.sh ios-device
+flutter build ios --release --no-codesign
+```
+
+For installation on an iPhone, select a development team in Runner’s Signing &
+Capabilities in Xcode, then run `flutter run -d '<device-id>'`.
+
+### Use prebuilt iOS runtime files
+
+The public [Vie core workflow](https://github.com/dhhieu113pro/vie/actions/workflows/core.yml)
+publishes the archive and XCFramework together. Use a successful run that
+matches the pinned Vie source in the setup script. If the artifact has
+expired, build from source using the commands above.
+
+```sh
+native="$(mktemp -d)"
+artifact=vie-ios-simulator-runtime
+gh run download '<Vie-run-id>' -R dhhieu113pro/vie -n "$artifact" -D "$native"
+tar -xzf "$native/$artifact.tar.gz" -C "$native"
+scripts/prepare-vie.sh ios-simulator "$native"
+```
+
+For an iPhone build, choose `vie-ios-device-runtime` and `ios-device`.
+Open Vie and install an engine through its setup screen to generate
+speech. Existing Android installs keep their application ID and data.
+
+## Checks
+
+```sh
+flutter analyze
+flutter test
+```
+
+The Flutter sources come from `vieneu-rs` at
+`8bb5181da54bcf1aa1253ad453c5ddbdec7c72dd`. The app displays the existing
+Vie catalog and installs model packs at runtime.

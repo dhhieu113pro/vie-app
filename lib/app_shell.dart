@@ -1,0 +1,894 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vieneu_app/data/library.dart';
+import 'package:vieneu_app/data/reader_examples.dart';
+import 'package:vieneu_app/l10n/locale_controller.dart';
+import 'package:vieneu_app/l10n/strings.dart';
+import 'package:vieneu_app/screens/history_screen.dart';
+import 'package:vieneu_app/screens/home_scene.dart';
+import 'package:vieneu_app/screens/library_screen.dart';
+import 'package:vieneu_app/screens/online_screen.dart';
+import 'package:vieneu_app/screens/player_screen.dart';
+import 'package:vieneu_app/screens/reader_screen.dart';
+import 'package:vieneu_app/screens/download_init_screen.dart';
+import 'package:vieneu_app/screens/engine_settings_screen.dart';
+import 'package:vieneu_app/screens/settings_screen.dart';
+import 'package:vieneu_app/screens/voice_clone_screen.dart';
+import 'package:vieneu_app/screens/voice_list_screen.dart';
+import 'package:vieneu_app/screens/welcome_screen.dart';
+import 'package:vieneu_app/services/app_storage.dart';
+import 'package:vieneu_app/services/android_engine_download.dart';
+import 'package:vieneu_app/services/cit_playback.dart';
+import 'package:vieneu_app/services/document_import.dart';
+import 'package:vieneu_app/services/engine_packs.dart';
+import 'package:vieneu_app/services/engine_pack_download.dart';
+import 'package:vieneu_app/services/library_store.dart';
+import 'package:vieneu_app/services/model_download.dart';
+import 'package:vieneu_app/services/online_audio_player.dart';
+import 'package:vieneu_app/services/online_catalog.dart';
+import 'package:vieneu_app/services/playback.dart';
+import 'package:vieneu_app/services/setup_store.dart';
+import 'package:vieneu_app/services/voice_clone.dart';
+import 'package:vieneu_app/theme/app_theme.dart';
+import 'package:vieneu_app/theme/app_palette.dart';
+import 'package:vieneu_app/theme/design_tokens.dart';
+import 'package:vieneu_app/widgets/mini_player.dart';
+
+/// Stitch four-tab shell with a persistent mini-player above the tab bar.
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.localeController,
+    required this.themeModeController,
+    this.setupStore,
+    this.initialSetupRequired,
+    this.downloadClient,
+    this.createDownloadClient,
+    this.playback,
+    this.libraryStore,
+    this.loadVoices,
+    this.voiceClones,
+    this.loadEngines,
+    this.storage,
+    this.onlineCatalogClient,
+  });
+
+  final LocaleController localeController;
+  final ThemeModeController themeModeController;
+  final SetupStore? setupStore;
+  final bool? initialSetupRequired;
+  final ModelDownloadClient? downloadClient;
+  final ModelDownloadClient Function(EnginePack)? createDownloadClient;
+  final PlaybackController? playback;
+  final LibraryStore? libraryStore;
+  final VoiceLoader? loadVoices;
+  final VoiceCloneClient? voiceClones;
+  final Future<EngineCatalog> Function()? loadEngines;
+  final AppStorage? storage;
+  final OnlineCatalogClient? onlineCatalogClient;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+enum _DocumentAction { importFile, paste, create }
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+  Route<void>? _editorRoute;
+  bool _downloadRouteOpen = false;
+  bool _welcomeOpen = false;
+  late bool _needsSetup =
+      widget.initialSetupRequired ?? widget.setupStore?.isComplete == false;
+  late final LibraryStore _libraryStore =
+      widget.libraryStore ?? LibraryStore(null);
+  late final OnlineAudioPlayer _onlinePlayer = OnlineAudioPlayer();
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isAndroid) {
+      AndroidEngineDownloadClient.listen(
+        onOpen: _openPendingDownload,
+        onInstalled: _recordInstalledExample,
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_libraryStore.load());
+      if (Platform.isAndroid) _openPendingDownload();
+    });
+  }
+
+  @override
+  void dispose() {
+    if (Platform.isAndroid) AndroidEngineDownloadClient.listen();
+    _onlinePlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openPendingDownload() async {
+    if (_needsSetup || _welcomeOpen || _downloadRouteOpen) return;
+    final pack = await AndroidEngineDownloadClient.pendingPack();
+    if (!mounted || pack == null || _welcomeOpen || _downloadRouteOpen) return;
+    await _downloadReaderEngine(pack);
+  }
+
+  Future<void> _completeSetup() async {
+    // A failed marker must not trap the user in onboarding.
+    try {
+      await widget.setupStore?.setComplete();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _needsSetup = false;
+      _index = 0;
+    });
+  }
+
+  Future<void> _openHistory() async {
+    final navigator = Navigator.of(context);
+    final route = MaterialPageRoute<HistoryItem>(
+      builder: (context) => Scaffold(
+        body: HistoryScreen(
+          locale: widget.localeController.value,
+          playback: widget.playback,
+          onSelect: (entry) => Navigator.of(context).pop(entry),
+          library: _libraryStore,
+        ),
+      ),
+    );
+    final entry = await navigator.push(route);
+    if (!mounted || entry == null) return;
+    unawaited(_editHistory(entry));
+  }
+
+  Future<void> _editHistory(HistoryItem entry) async {
+    await _libraryStore.load();
+    if (!mounted) return;
+    final document = _libraryStore.findDocument(entry.title, entry.text);
+    await _openEditor(book: document, history: entry);
+  }
+
+  Future<void> _openEditor({
+    LibraryBook? book,
+    HistoryItem? history,
+    bool startInViewMode = false,
+    bool returnToPlayer = false,
+    ({String title, String text})? draft,
+  }) async {
+    final exampleEngine = book == null ? null : welcomeExampleEngine(book.id);
+    if (exampleEngine != null && !returnToPlayer) {
+      await _prepareExample(book!);
+      if (!mounted) return;
+    }
+    final creating = book == null && history == null && !returnToPlayer;
+    if (creating) {
+      await _libraryStore.load();
+      if (!mounted) return;
+    }
+    final navigator = Navigator.of(context);
+    String? documentId = book?.id;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        body: ReaderScreen(
+          locale: widget.localeController.value,
+          onOpenPlayer: _openPlayer,
+          onOpenVoices: _openVoices,
+          onChooseExample: _prepareExample,
+          onPreparePlayback: exampleEngine == null
+              ? null
+              : () async =>
+                    widget.playback?.readerEngine == exampleEngine ||
+                    await _prepareExample(book!),
+          updatedAt: book?.updatedAt ?? history?.date,
+          startInViewMode: startInViewMode,
+          returnToPlayer: returnToPlayer,
+          playback: widget.playback,
+          initialDraft:
+              draft ??
+              (
+                title: book?.title ?? history?.title ?? '',
+                text: book?.text ?? history?.text ?? '',
+              ),
+          initialCategory: book?.category ?? '',
+          examples: [
+            if (creating)
+              for (final document in _libraryStore.books)
+                if (document.category == readerExampleCategory) document,
+          ],
+          categories: {
+            for (final document in _libraryStore.books) document.category,
+          },
+          onSave: (title, text, category) async {
+            final now = DateTime.now();
+            final id = documentId;
+            if (id == null) {
+              final stored = await _addDocument(
+                title,
+                text,
+                category: category,
+              );
+              documentId = stored.id;
+              return stored.updatedAt;
+            }
+
+            var updatedAt = now;
+            await _libraryStore.edit(id, (current) {
+              if (current.title == title &&
+                  current.text == text &&
+                  current.category == category) {
+                updatedAt = current.updatedAt;
+                return current;
+              }
+              return current.copyWith(
+                title: title,
+                text: text,
+                category: category,
+                updatedAt: now,
+              );
+            });
+            return updatedAt;
+          },
+          onClose: () => navigator.pop(),
+        ),
+      ),
+    );
+    final replace = _editorRoute?.isCurrent ?? false;
+    _editorRoute = route;
+    await (replace ? navigator.pushReplacement(route) : navigator.push(route));
+    if (identical(_editorRoute, route)) _editorRoute = null;
+  }
+
+  Future<LibraryBook> _addDocument(
+    String title,
+    String text, {
+    String category = '',
+  }) => _libraryStore.add(
+    LibraryBook(
+      id: '',
+      title: title,
+      author: '',
+      format: 'txt',
+      sourcePath: '',
+      text: text,
+      category: category,
+      addedAt: DateTime.now(),
+    ),
+  );
+
+  Future<void> _showDocumentActions() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final s = AppStrings(widget.localeController.value);
+    final action = await showModalBottomSheet<_DocumentAction>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          children: [
+            for (final (action, key, icon, label) in [
+              (
+                _DocumentAction.importFile,
+                'import-file',
+                Icons.file_open_outlined,
+                s.importFile,
+              ),
+              (
+                _DocumentAction.paste,
+                'paste-text',
+                Icons.content_paste,
+                s.pasteText,
+              ),
+              (
+                _DocumentAction.create,
+                'new-document',
+                Icons.note_add_outlined,
+                s.newDocument,
+              ),
+            ])
+              ListTile(
+                key: Key('add-$key'),
+                leading: Icon(icon),
+                title: Text(label),
+                onTap: () => Navigator.of(context).pop(action),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    await switch (action) {
+      _DocumentAction.importFile => _importDocument(),
+      _DocumentAction.paste => _pasteDocument(),
+      _DocumentAction.create => _openEditor(),
+    };
+  }
+
+  Future<void> _importDocument() async {
+    try {
+      final book = await pickLibraryDocument();
+      if (book == null || !mounted) return;
+      final saved = await _libraryStore.add(book);
+      if (mounted) await _openDocument(saved);
+    } catch (error) {
+      if (!mounted) return;
+      final s = AppStrings(widget.localeController.value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ArgumentError ? s.libraryNoText : s.libraryImportError,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pasteDocument() async {
+    final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    await _openEditor(draft: (title: '', text: clipboard?.text ?? ''));
+  }
+
+  Future<void> _playHomeText(String text) async {
+    final title = String.fromCharCodes(
+      text.trim().split('\n').first.trim().runes.take(80),
+    );
+    try {
+      await _libraryStore.load();
+      if (!mounted || widget.playback?.isSwitchingEngine == true) return;
+      final book =
+          _libraryStore.findDocument(title, text) ??
+          await _addDocument(title, text);
+      if (mounted) _playDocument(book);
+    } catch (_) {
+      if (!mounted) return;
+      final s = AppStrings(widget.localeController.value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.documentSaveFailed)),
+      );
+    }
+  }
+
+  Future<bool> _prepareExample(LibraryBook book) async {
+    final engine = welcomeExampleEngine(book.id);
+    final playback = widget.playback;
+    if (engine == null || playback == null) return true;
+    if (playback.isSwitchingEngine) return false;
+    if (playback.readerEngine != engine && !await _selectReaderEngine(engine)) {
+      return false;
+    }
+    if (!mounted) return false;
+    if (playback.selectedVoiceId != engine.defaultVoiceId) {
+      playback.setVoice(
+        id: engine.defaultVoiceId,
+        name: engine.isVieNeu ? 'Ngọc Huyền' : engine.defaultVoiceId,
+      );
+    }
+    return true;
+  }
+
+  void _playDocument(LibraryBook book) => _openDocument(book, play: true);
+
+  Future<void> _openDocument(LibraryBook book, {bool play = false}) async {
+    final playback = widget.playback;
+    if (playback == null) {
+      if (!play) unawaited(_openEditor(book: book, startInViewMode: true));
+      return;
+    }
+    if (playback.isSwitchingEngine) return;
+    if (!await _prepareExample(book) || !mounted) return;
+    if (playback.title != book.title ||
+        playback.text != book.text ||
+        !playback.hasDocumentForPlayer) {
+      playback.setDocument(book.title, book.text);
+    }
+    if (play) unawaited(playback.playDocument());
+    unawaited(_openPlayer(book: book));
+  }
+
+  LibraryBook? _playingBook(
+    PlaybackController playback,
+    LibraryBook? selected,
+  ) {
+    final current = _libraryStore.books
+        .where((book) => book.id == selected?.id)
+        .firstOrNull;
+    if (current?.title == playback.title && current?.text == playback.text) {
+      return current;
+    }
+    return _libraryStore.findDocument(playback.title, playback.text);
+  }
+
+  DateTime? _playingDocumentUpdatedAt({LibraryBook? book}) {
+    final playback = widget.playback;
+    if (playback == null || !playback.hasDocumentForPlayer) return null;
+    return _playingBook(playback, book)?.updatedAt ??
+        playback.history
+            .where(
+              (entry) =>
+                  entry.audioUrl.isEmpty &&
+                  entry.title == playback.title &&
+                  entry.text == playback.text,
+            )
+            .firstOrNull
+            ?.date;
+  }
+
+  Future<void> _openPlayer({LibraryBook? book}) async {
+    final navigator = Navigator.of(context);
+    await navigator.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(
+          locale: widget.localeController.value,
+          onMinimize: () => navigator.pop(),
+          onEdit: () async {
+            final player = widget.playback;
+            if (player == null || !mounted) return;
+            final draft = (title: player.title, text: player.text);
+            await _openEditor(
+              book: _playingBook(player, book),
+              draft: draft,
+              returnToPlayer: true,
+            );
+          },
+          onOpenVoices: _openVoices,
+          documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
+          playback: widget.playback,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    unawaited(widget.playback?.refreshHistory());
+  }
+
+  Future<bool> _selectReaderEngine(
+    ReaderEngine engine, {
+    bool force = false,
+  }) async {
+    final playback = widget.playback;
+    if (playback?.loadReaderEngine == null) return false;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    try {
+      await playback!.switchReaderEngine(engine, force: force);
+      return true;
+    } on PlaybackException catch (error) {
+      if (!mounted) return false;
+      final s = AppStrings(widget.localeController.value);
+      final missing = error.statusCode == 400;
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
+          content: Text(
+            missing
+                ? '${s.engineMissing} ${engine.label}.'
+                : '${s.engineSwitchFailed} ${error.message}',
+          ),
+          action:
+              missing &&
+                  EnginePack.downloadableEngines.contains(engine) &&
+                  (widget.createDownloadClient != null ||
+                      engine != ReaderEngine.vieneu)
+              ? SnackBarAction(
+                  label: s.downloadModel,
+                  onPressed: () =>
+                      _downloadReaderEngine(EnginePack.forEngine(engine)),
+                )
+              : null,
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<void> _downloadReaderEngine(EnginePack pack) async {
+    if (_downloadRouteOpen) return;
+    final navigator = Navigator.of(context);
+    final client =
+        widget.createDownloadClient?.call(pack) ??
+        EnginePackDownloadClient(
+                  root: widget.storage?.modelsRoot.path ?? Directory.systemTemp.path,
+                  pack: pack,
+                );
+    _downloadRouteOpen = true;
+    try {
+      final downloaded = await navigator.push<bool>(
+        MaterialPageRoute(
+          builder: (_) => DownloadInitScreen(
+            locale: widget.localeController.value,
+            client: client,
+            pack: pack,
+            onDone: () => navigator.pop(true),
+            onCancel: () => navigator.pop(false),
+            onBackground: client is AndroidEngineDownloadClient
+                ? () => navigator.pop(false)
+                : null,
+          ),
+        ),
+      );
+      if (!mounted || downloaded != true) return;
+      await _recordInstalledExample(pack.engine);
+      if (mounted && widget.playback?.loadReaderEngine != null) {
+        await _selectReaderEngine(pack.engine, force: true);
+      }
+    } finally {
+      _downloadRouteOpen = false;
+    }
+  }
+
+  void _openEngines() {
+    final load = widget.loadEngines;
+    if (load == null) return;
+    final createDownloadClient = widget.createDownloadClient;
+    final canToggle = Platform.isAndroid && createDownloadClient != null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EngineSettingsScreen(
+          locale: widget.localeController.value,
+          load: load,
+          activate: (engine) async {
+            await _recordInstalledExample(engine);
+            if (!mounted) return;
+            await _selectReaderEngine(engine, force: true);
+          },
+          download: _downloadReaderEngine,
+          readDownload: canToggle
+              ? AndroidEngineDownloadClient.pendingStatus
+              : null,
+          toggleDownload: canToggle
+              ? (pack, pause) {
+                  final client = createDownloadClient(pack);
+                  return pause ? client.cancel() : client.start();
+                }
+              : null,
+        ),
+      ),
+    );
+  }
+
+  void _openVoices() {
+    final playback = widget.playback;
+    if (playback?.isSwitchingEngine == true) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => VoiceListScreen(
+          locale: widget.localeController.value,
+          selectedVoiceId: playback?.selectedVoiceId,
+          engineLabel: playback?.readerEngine?.label,
+          loadVoices: widget.loadVoices,
+          onSelectVoice: playback == null
+              ? null
+              : (id, name) {
+                  playback.setVoice(id: id, name: name);
+                  Navigator.of(context).pop();
+                },
+        ),
+      ),
+    );
+  }
+
+  void _openVoiceClone() {
+    final client = widget.voiceClones;
+    final playback = widget.playback;
+    if (client == null || playback?.isSwitchingEngine == true) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => VoiceCloneScreen(
+          locale: widget.localeController.value,
+          client: client,
+          onSelect: playback == null
+              ? null
+              : (voice) {
+                  playback.setVoice(id: voice.id, name: voice.name);
+                  Navigator.of(context).pop();
+                  setState(() => _index = 0);
+                },
+          onDelete: (voice) {
+            if (playback case final player?
+                when player.selectedVoiceId == voice.id) {
+              player.setVoice(
+                id: '',
+                name: player.readerEngine?.isVieNeu == true ? 'Ngọc Huyền' : '',
+              );
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _recordInstalledExample(ReaderEngine engine) async {
+    try {
+      await _libraryStore.addInstalledExample(engine);
+    } catch (error) {
+      debugPrint('Saving the installed engine example failed: $error');
+    }
+  }
+
+  Future<bool> _enterHome(ReaderEngine engine) async {
+    await _recordInstalledExample(engine);
+    if (!mounted) return false;
+    final playback = widget.playback;
+    if (playback?.loadReaderEngine != null &&
+        !await _selectReaderEngine(engine, force: true)) {
+      return false;
+    }
+    if (!mounted) return false;
+    await _completeSetup();
+    return mounted;
+  }
+
+  Future<bool> _finishFirstRun(ReaderEngine engine) async {
+    final firstRun = widget.setupStore?.isComplete != true;
+    if (!await _enterHome(engine)) return false;
+    if (!firstRun || widget.playback == null) return true;
+    final id = welcomeExampleId(engine);
+    final example = _libraryStore.books
+        .where((book) => book.id == id)
+        .firstOrNull;
+    if (example != null) _playDocument(example);
+    return true;
+  }
+
+  WelcomeScreen _welcome(Future<bool> Function(ReaderEngine) onContinue) =>
+      WelcomeScreen(
+        locale: widget.localeController.value,
+        createDownloadClient:
+            widget.createDownloadClient ??
+            (pack) =>
+                widget.downloadClient ??
+                EnginePackDownloadClient(
+                  root: widget.storage?.modelsRoot.path ?? Directory.systemTemp.path,
+                  pack: pack,
+                ),
+        loadEngines: widget.loadEngines,
+        readPending: Platform.isAndroid
+            ? AndroidEngineDownloadClient.pendingStatus
+            : null,
+        onInstalled: _recordInstalledExample,
+        onContinue: onContinue,
+      );
+
+  Future<void> _openWelcome() async {
+    final navigator = Navigator.of(context);
+    _welcomeOpen = true;
+    try {
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (context) => _welcome((engine) async {
+            if (!await _enterHome(engine)) return false;
+            if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+              navigator.pop();
+            }
+            return true;
+          }),
+        ),
+      );
+    } finally {
+      _welcomeOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_needsSetup) return _welcome(_finishFirstRun);
+    final p = AppPalette.of(context);
+    final s = AppStrings(widget.localeController.value);
+    final locale = widget.localeController.value;
+    final tabs = [
+      (Icons.home_outlined, s.tabHome),
+      (Icons.local_library, s.tabLibrary),
+      (Icons.public, s.tabSearch),
+      (Icons.settings, s.tabSettings),
+    ];
+    final playback = widget.playback;
+    final miniPlayer = MiniPlayer(
+      onOpenPlayer: _openPlayer,
+      documentUpdatedAt: _playingDocumentUpdatedAt,
+      playback: playback,
+      locale: locale,
+    );
+    final tabHeight = (50 + MediaQuery.textScalerOf(context).scale(14))
+        .clamp(64, 106)
+        .toDouble();
+    return Scaffold(
+      backgroundColor: p.canvas,
+      body: SafeArea(
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Column(
+              children: [
+                Expanded(
+                  child: IndexedStack(
+                    index: _index,
+                    children: [
+                      HomeScene(
+                        locale: locale,
+                        onOpenVoices: _openVoices,
+                        onPlayText: playback == null ? null : _playHomeText,
+                        onContinueListening: playback == null
+                            ? null
+                            : () {
+                                if (!playback.isPlaying)
+                                  unawaited(playback.resume());
+                                _openPlayer();
+                              },
+                        onSelectEngine:
+                            widget.playback?.loadReaderEngine == null
+                            ? null
+                            : _selectReaderEngine,
+                        playback: widget.playback,
+                      ),
+                      LibraryScreen(
+                        locale: locale,
+                        store: _libraryStore,
+                        onOpenDocument: _openDocument,
+                        onPlayDocument: playback == null ? null : _playDocument,
+                        playback: playback,
+                      ),
+                      OnlineScreen(
+                        locale: locale,
+                        client: widget.onlineCatalogClient ??
+                            OnlineCatalogClient(),
+                        store: _libraryStore,
+                        player: _onlinePlayer,
+                        downloadDir: widget.storage?.support,
+                        onMessage: (message) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(content: Text(message)));
+                        },
+                      ),
+                      SettingsScreen(
+                        storage: widget.storage,
+                        bufferSettings: widget.playback?.bufferSettings,
+                        playback: widget.playback,
+                        localeController: widget.localeController,
+                        themeModeController: widget.themeModeController,
+                        onOpenVoices: _openVoices,
+                        onOpenEngines: widget.loadEngines == null
+                            ? null
+                            : _openEngines,
+                        onOpenHistory: widget.playback == null
+                            ? null
+                            : _openHistory,
+                        onOpenVoiceClone: widget.voiceClones == null
+                            ? null
+                            : _openVoiceClone,
+                        onOpenWelcome: _openWelcome,
+                        onImportDocument: _importDocument,
+                      ),
+                    ],
+                  ),
+                ),
+                if (playback != null && _index != 0)
+                  ListenableBuilder(
+                    listenable: playback,
+                    child: miniPlayer,
+                    builder: (_, child) => playback.playbackTitle == null
+                        ? const SizedBox.shrink()
+                        : child!,
+                  ),
+                SizedBox(height: tabHeight),
+              ],
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: tabHeight,
+                decoration: BoxDecoration(
+                  color: p.canvas.withValues(alpha: 0.92),
+                  border: Border(top: BorderSide(color: p.outlineVariant)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < tabs.length; i++) ...[
+                      if (i == 2)
+                        Expanded(
+                          child: Center(
+                            child: IconButton.filled(
+                              key: const Key('nav-add-document'),
+                              tooltip: s.addDocument,
+                              onPressed: _showDocumentActions,
+                              style: IconButton.styleFrom(
+                                minimumSize: const Size.square(48),
+                              ),
+                              icon: const Icon(Icons.add),
+                            ),
+                          ),
+                        ),
+                      _Tab(
+                        icon: tabs[i].$1,
+                        label: tabs[i].$2,
+                        selected: i == _index,
+                        onTap: () {
+                          if (i == _index) return;
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => _index = i);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
+    return Expanded(
+      child: Semantics(
+        label: label,
+        selected: selected,
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: ValueKey(label),
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: selected ? colors.secondaryContainer : null,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, size: 20, color: foreground),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppType.labelSm.copyWith(
+                      color: foreground,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

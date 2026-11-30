@@ -1,0 +1,9 @@
+<resources>
+    <string name="engine_download_channel">Tải bộ đọc</string>
+    <string name="engine_download_percent">Đang tải · %1$d%%</string>
+    <string name="engine_download_verifying">Đang kiểm tra bản tải xuống…</string>
+    <string name="engine_download_extracting">Đang cài đặt bộ đọc…</string>
+    <string name="engine_download_ready">Đã cài đặt bộ đọc. Chạm để mở Vie.</string>
+    <string name="engine_download_failed">Đã tạm dừng tải xuống. Chạm để thử lại.</string>
+    <string name="engine_download_cancel">Tạm dừng tải</string>
+</resources>

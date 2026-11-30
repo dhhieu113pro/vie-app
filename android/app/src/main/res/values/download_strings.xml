@@ -1,0 +1,9 @@
+<resources>
+    <string name="engine_download_channel">Engine downloads</string>
+    <string name="engine_download_percent">Downloading · %1$d%%</string>
+    <string name="engine_download_verifying">Verifying download…</string>
+    <string name="engine_download_extracting">Installing engine…</string>
+    <string name="engine_download_ready">Engine installed. Tap to open Vie.</string>
+    <string name="engine_download_failed">Download paused. Tap to retry.</string>
+    <string name="engine_download_cancel">Pause download</string>
+</resources>

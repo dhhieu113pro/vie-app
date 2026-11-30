@@ -1,0 +1,312 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vieneu_app/app_shell.dart';
+import 'package:vieneu_app/data/library.dart';
+import 'package:vieneu_app/l10n/locale_controller.dart';
+import 'package:vieneu_app/screens/player_screen.dart';
+import 'package:vieneu_app/services/library_store.dart';
+import 'package:vieneu_app/services/playback.dart';
+import 'package:vieneu_app/theme/app_theme.dart';
+
+import 'support/fakes.dart';
+
+void main() {
+  testWidgets('imported document opens in the player and edits the original book', (
+    tester,
+  ) async {
+    final store = LibraryStore(FakeLibraryStorage());
+    await store.load();
+    final book = await store.add(
+      LibraryBook(
+        id: 'b1',
+        title: 'Sách nhập vào',
+        author: '',
+        format: 'txt',
+        sourcePath: '/data/b1.txt',
+        text: 'Nội dung của sách này.',
+        addedAt: DateTime(2026),
+        updatedAt: DateTime.now().subtract(const Duration(hours: 2, minutes: 30)),
+      ),
+    );
+    final playback = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(
+          localeController: LocaleController(const Locale('vi')),
+          themeModeController: ThemeModeController(ThemeMode.light),
+          libraryStore: store,
+          playback: playback,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Trên thiết bị'));
+    await tester.pumpAndSettle();
+    final date = find.text('2 giờ trước');
+    expect(date, findsOneWidget);
+    await tester.tap(find.byKey(const Key('library-card-b1')));
+    await tester.pumpAndSettle();
+
+    expect(date, findsOneWidget);
+    final editor = find.byKey(const Key('reader-editor'));
+    expect(editor, findsNothing);
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(playback.isPlaying, isFalse);
+    expect(find.text(book.title), findsOneWidget);
+    expect(find.text(book.text), findsOneWidget);
+    expect(find.byKey(const Key('player-toggle')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('player-edit')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller!.text, book.text);
+    await tester.enterText(editor, 'Nội dung đã sửa.');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('reader-done')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(playback.text, 'Nội dung đã sửa.');
+    expect(store.books.single.id, book.id);
+    expect(store.books.single.text, playback.text);
+    expect(store.books.single.updatedAt.isAfter(book.updatedAt), isTrue);
+    expect(date, findsNothing);
+  });
+  testWidgets('player shows and exports cached audio without starting playback', (
+    tester,
+  ) async {
+    final store = LibraryStore(FakeLibraryStorage());
+    final synthesis = _PendingSynthesis()..release.complete();
+    final actions = FakeAudioActions();
+    final playback = PlaybackController(
+      synthesis: synthesis,
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: actions,
+    )..setDocument('Another document', 'Still playing.');
+    addTearDown(playback.dispose);
+    await playback.playDocument();
+    await synthesis.generate('Cached sentence.');
+    await store.add(LibraryBook(
+      id: 'cached',
+      title: 'Cached document',
+      author: '',
+      format: 'txt',
+      sourcePath: '',
+      text: 'Cached sentence. Another sentence.',
+      addedAt: DateTime(2026),
+    ));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(
+          localeController: LocaleController(const Locale('en')),
+          themeModeController: ThemeModeController(ThemeMode.light),
+          libraryStore: store,
+          playback: playback,
+        ),
+      ),
+    );
+    await tester.tap(find.text('On Device'));
+    await tester.pumpAndSettle();
+    final document = find.byKey(const Key('library-card-cached'));
+    final export = find.byKey(const Key('player-export'));
+    Finder status(int index, String label) => find.descendant(
+      of: find.byKey(Key('player-section-$index')),
+      matching: find.byTooltip(label),
+    );
+
+    await tester.tap(document);
+    await tester.pumpAndSettle();
+    expect(status(0, 'Generated'), findsOneWidget);
+    expect(status(1, 'Pending'), findsOneWidget);
+    expect(tester.widget<IconButton>(export).onPressed, isNull);
+    expect(playback.isPlaying, isFalse);
+    expect(playback.title, 'Cached document');
+
+    await tester.tap(find.byKey(const Key('player-minimize')));
+    await tester.pumpAndSettle();
+    await synthesis.generate('Another sentence.');
+    playback.setDocument('Another document', 'Still playing.');
+    await tester.tap(document);
+    await tester.pumpAndSettle();
+    expect(status(1, 'Generated'), findsOneWidget);
+    expect(tester.widget<IconButton>(export).onPressed, isNotNull);
+
+    await tester.tap(export);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export-files')));
+    await tester.pumpAndSettle();
+    expect(actions.exports.single.title, 'Cached document');
+    expect(actions.exports.single.paragraphs, [
+      ['/tmp/a2.wav', '/tmp/a3.wav'],
+    ]);
+    expect(playback.isPlaying, isFalse);
+    expect(playback.title, 'Cached document');
+  });
+
+  testWidgets(
+    'Library creates categorized documents and shows real audio status',
+    (tester) async {
+      final library = LibraryStore(FakeLibraryStorage());
+      final synthesis = _PendingSynthesis();
+      final playback = PlaybackController(
+        synthesis: synthesis,
+        audio: FakeAudioSink(),
+        history: FakeHistoryStore(),
+        actions: FakeAudioActions(),
+      );
+      addTearDown(playback.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppShell(
+            localeController: LocaleController(const Locale('en')),
+            themeModeController: ThemeModeController(ThemeMode.light),
+            libraryStore: library,
+            playback: playback,
+          ),
+        ),
+      );
+      await tester.tap(find.text('On Device'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('library-import')), findsNothing);
+      expect(find.byKey(const Key('library-new-document')), findsNothing);
+      await tester.tap(find.byKey(const Key('nav-add-document')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-new-document')));
+      await tester.pumpAndSettle();
+
+      final category = find.byKey(const Key('reader-category'));
+      expect(
+        find.descendant(of: category, matching: find.text('General')),
+        findsOneWidget,
+      );
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New category'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Notes',
+      );
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('reader-title-editor')),
+        'A note',
+      );
+      await tester.enterText(
+        find.byKey(const Key('reader-editor')),
+        'Unique phrase.',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('reader-done')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      final book = library.books.single;
+      expect(book.category, 'Notes');
+      expect(find.text('Notes'), findsOneWidget);
+      expect(find.byTooltip('Audio not generated'), findsOneWidget);
+      expect(find.byType(SliverGrid), findsOneWidget);
+      expect(find.byTooltip('List view'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('library-layout')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SliverGrid), findsNothing);
+      await tester.tap(find.byKey(const Key('library-layout')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SliverGrid), findsOneWidget);
+      expect(find.text('Just now'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'unique phrase');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(Key('library-card-${book.id}')), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(Key('library-card-${book.id}'));
+      final miniPlayer = find.byKey(const Key('mini-player-bar'));
+      final player = find.byType(PlayerScreen);
+      final export = find.byKey(const Key('player-export'));
+      final generating = find.byTooltip('Generating audio…');
+      final waiting = find.text('Waiting for audio… 0/1 sections ready');
+      Finder within(Finder parent, Finder child) =>
+          find.descendant(of: parent, matching: child);
+
+      await tester.tap(find.byKey(Key('library-play-${book.id}')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(within(player, waiting), findsOneWidget);
+      await tester.tap(find.byKey(const Key('player-minimize')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(within(card, generating), findsOneWidget);
+      expect(within(card, find.byIcon(Icons.hourglass_top)), findsOneWidget);
+      expect(
+        within(miniPlayer, find.text('Waiting for audio… 0/1')),
+        findsOneWidget,
+      );
+      expect(find.text('Generating audio…'), findsNothing);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(within(player, waiting), findsOneWidget);
+      expect(find.byTooltip('Generating'), findsOneWidget);
+      expect(tester.widget<IconButton>(export).onPressed, isNull);
+
+      synthesis.release.complete();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Generated'), findsOneWidget);
+      expect(within(export, find.byIcon(Icons.outbox_outlined)), findsOneWidget);
+      expect(tester.widget<IconButton>(export).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('player-minimize')));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Ready to play'), findsOneWidget);
+      expect(library.books.single.updatedAt, book.updatedAt);
+      await tester.tap(find.text('On Device'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Ready to play'), findsOneWidget);
+
+      playback.setDocument('Other document', 'Another sentence.');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Ready to play'), findsOneWidget);
+      playback.setVoice(id: 'other', name: 'Other voice');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Audio not generated'), findsOneWidget);
+    },
+  );
+}
+
+class _PendingSynthesis extends FakeSynthesisClient
+    implements CachedSynthesisClient {
+  final release = Completer<void>();
+  final _cache = <(String, String?), AudioAsset>{};
+
+  @override
+  Future<AudioAsset> generate(
+    String text, {
+    double speed = 1,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  }) async {
+    await release.future;
+    return _cache[(text, voiceId)] = await super.generate(text);
+  }
+
+  @override
+  Future<AudioAsset?> lookupCached(
+    String text, {
+    required double speed,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  }) async => _cache[(text, voiceId)];
+}

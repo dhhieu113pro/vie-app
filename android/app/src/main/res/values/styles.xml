@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vie_launch_background">#141414</color>
+    <color name="vie_icon_background">#101010</color>
+
+    <style name="VieStartupWindow" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/vie_launch_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/vie_launch_background</item>
+        <item name="android:navigationBarColor">@color/vie_launch_background</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="LaunchTheme" parent="VieStartupWindow">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+    <style name="NormalTheme" parent="VieStartupWindow" />
+</resources>

@@ -1,0 +1,52 @@
+name: vieneu_app
+description: Vie - AI Voices.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  async: ^2.13.0
+  archive: ^3.6.1
+  audio_service: ^0.18.19
+  crypto: ^3.0.8
+  ffi: ^2.2.0
+  file_picker: ^13.4.1
+  flutter:
+    sdk: flutter
+  flutter_cache_manager: ^3.5.0
+  http: ^1.6.0
+  just_audio: ^0.10.6
+  material_ui: ^1.11.1
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+# 2.3.x moved to a JNI plugin whose CMake cannot build on the Termux NDK shim.
+dependency_overrides:
+  path_provider_android: 2.2.15
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/
+    - assets/media/
+    - assets/brand/
+    - assets/voices/vieneu/
+    - assets/voices/supertonic/
+    - assets/voices/kokoro/
+    - assets/onboarding/
+  fonts:
+    - family: Be Vietnam Pro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700
