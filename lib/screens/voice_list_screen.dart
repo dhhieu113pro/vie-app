@@ -1,251 +1,394 @@
+import 'dart:async';
+
+import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/voice_profiles.dart';
+import 'package:vie_app/widgets/voice_avatar.dart';
 
 class VoiceListScreen extends StatefulWidget {
   const VoiceListScreen({
     super.key,
     required this.locale,
     this.loadVoices,
-    this.engineLabel,
-    this.onBack,
+    this.engine,
+    this.isSwitchingEngine = false,
+    this.onSelectEngine,
+    this.showBack = true,
     this.selectedVoiceId,
     this.onSelectVoice,
+    this.loadPreview,
+    this.beforePreview,
   });
 
   final Locale locale;
   final VoiceLoader? loadVoices;
-  final String? engineLabel;
-  final VoidCallback? onBack;
+  final ReaderEngine? engine;
+  final bool isSwitchingEngine;
+  final ValueChanged<ReaderEngine>? onSelectEngine;
+  final bool showBack;
   final String? selectedVoiceId;
-  final void Function(String id, String name)? onSelectVoice;
+  final ValueChanged<VoiceOption>? onSelectVoice;
+  final Future<String> Function(VoiceOption)? loadPreview;
+  final Future<void> Function()? beforePreview;
 
   @override
   State<VoiceListScreen> createState() => _VoiceListScreenState();
 }
 
+enum _VoiceView { browse, search, filters }
+
 class _VoiceListScreenState extends State<VoiceListScreen> {
   late Future<List<VoiceOption>> _catalog =
       widget.loadVoices?.call() ?? Future.value(const []);
   final _search = TextEditingController();
+  _VoiceView _view = _VoiceView.browse;
   VoiceGender? _gender;
+  VoiceOption? _candidate;
+  Object? _previewRequest;
+  AudioPlayer? _player;
+  bool _sampleReady = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == false) _stopPreview();
+  }
 
   @override
   void dispose() {
+    _stopPreview();
     _search.dispose();
     super.dispose();
+  }
+
+  void _stopPreview() {
+    _previewRequest = null;
+    _sampleReady = false;
+    final player = _player;
+    _player = null;
+    if (player != null) unawaited(player.dispose());
+  }
+
+  Future<void> _preview(VoiceOption voice) async {
+    final stop = _previewRequest != null && _candidate?.id == voice.id;
+    setState(() {
+      _stopPreview();
+      _candidate = voice;
+    });
+    final load = widget.loadPreview;
+    if (stop || load == null) return;
+
+    final request = Object();
+    setState(() => _previewRequest = request);
+    try {
+      final path = await load(voice);
+      if (_previewRequest != request) return;
+      final player = _player = AudioPlayer();
+      await player.setFilePath(path);
+      if (_previewRequest != request) return;
+      await widget.beforePreview?.call();
+      if (_previewRequest != request) return;
+      setState(() => _sampleReady = true);
+      await player.play();
+    } catch (_) {
+      if (_previewRequest != request) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings(widget.locale).voicePreviewFailed)),
+      );
+    } finally {
+      if (_previewRequest == request) setState(_stopPreview);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.locale);
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.voicePicker),
-        bottom: widget.engineLabel == null
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(36),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${strings.activeEngine} · ${widget.engineLabel}',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ),
+    return DefaultTabController(
+      length: _VoiceView.values.length,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: widget.showBack
+              ? BackButton(key: const Key('voice-list-back'))
+              : null,
+          title: Text(strings.voicePicker),
+          bottom: TabBar(
+            tabs: [
+              Tab(
+                key: const Key('voice-browse-tab'),
+                text: strings.voiceBrowseTab,
               ),
-        leading: IconButton(
-          key: const Key('voice-list-back'),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: widget.onBack ?? () => Navigator.maybePop(context),
+              Tab(
+                key: const Key('voice-search-tab'),
+                text: strings.voiceSearchTab,
+              ),
+              Tab(
+                key: const Key('voice-filters-tab'),
+                text: strings.voiceFiltersTab,
+              ),
+            ],
+            onTap: (index) {
+              FocusScope.of(context).unfocus();
+              setState(() => _view = _VoiceView.values[index]);
+            },
+          ),
         ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: FutureBuilder<List<VoiceOption>>(
-          future: _catalog,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(strings.voiceLoadFailed),
-                    if (widget.loadVoices != null)
-                      TextButton(
-                        onPressed: () {
-                          final catalog = widget.loadVoices!();
-                          setState(() {
-                            _catalog = catalog;
-                          });
-                        },
-                        child: Text(strings.voiceRetry),
-                      ),
-                  ],
-                ),
-              );
-            }
-
-            final catalog = snapshot.data ?? const <VoiceOption>[];
-            if (catalog.isEmpty) return Center(child: Text(strings.noVoices));
-            final query = _searchKey(_search.text.trim());
-            final hasGenders = catalog.any((voice) => voice.gender != null);
-            final visible = catalog.where((voice) {
-              if (_gender != null && voice.gender != _gender) return false;
-              if (query.isEmpty) return true;
-              final text = '${voice.name} ${voice.id} ${voice.description}';
-              return _searchKey(text).contains(query);
-            }).toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: TextField(
-                    key: const Key('voice-search'),
-                    controller: _search,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: strings.searchVoices,
-                      border: const OutlineInputBorder(),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: strings.clearVoiceSearch,
-                              icon: const Icon(Icons.clear),
-                              onPressed: () => setState(_search.clear),
-                            ),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                if (hasGenders)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final (gender, label) in [
-                          (null, strings.voiceFilterAll),
-                          (VoiceGender.female, strings.voiceFilterFemale),
-                          (VoiceGender.male, strings.voiceFilterMale),
-                        ])
-                          ChoiceChip(
-                            key: Key('voice-gender-${gender?.name ?? 'all'}'),
-                            label: Text(label),
-                            selected: _gender == gender,
-                            onSelected: (_) => setState(() => _gender = gender),
-                          ),
-                      ],
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    strings.installedVoices(catalog.length),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-                Expanded(
-                  child: visible.isEmpty
-                      ? Center(child: Text(strings.noMatchingVoices))
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                          itemCount: visible.length,
-                          separatorBuilder: (context, _) =>
-                              const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final voice = visible[index];
-                            final active = widget.selectedVoiceId == voice.id;
-                            final description = voice.description;
-                            return ListTile(
-                              key: Key('voice-row-${voice.id}'),
-                              leading: _VoiceAvatar(voice),
-                              title: Text(voice.name),
-                              subtitle: Text(
-                                description.isEmpty || description == voice.name
-                                    ? switch (voice.gender) {
-                                        VoiceGender.female =>
-                                          strings.voiceFilterFemale,
-                                        VoiceGender.male =>
-                                          strings.voiceFilterMale,
-                                        null => voice.id,
-                                      }
-                                    : description,
-                              ),
-                              selected: active,
-                              trailing: active
-                                  ? Icon(
-                                      Icons.check,
-                                      semanticLabel: strings.selectedVoice,
-                                    )
-                                  : null,
-                              onTap: widget.onSelectVoice == null
-                                  ? null
-                                  : () => widget.onSelectVoice!(
-                                      voice.id,
-                                      voice.name,
-                                    ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            );
-          },
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.engine != null || widget.onSelectEngine != null)
+                _enginePicker(strings),
+              Expanded(
+                child: widget.isSwitchingEngine
+                    ? const Center(child: CircularProgressIndicator())
+                    : _voiceCatalog(strings),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
 
-class _VoiceAvatar extends StatelessWidget {
-  const _VoiceAvatar(this.voice);
+  Widget _enginePicker(AppStrings strings) {
+    final engine = widget.engine;
+    final subtitle = widget.isSwitchingEngine
+        ? strings.switchingEngine
+        : engine?.label ?? strings.engineList;
+    final tile = ListTile(
+      dense: true,
+      leading: const Icon(Icons.memory),
+      title: Text(strings.activeEngine),
+      subtitle: Text(subtitle),
+      trailing: widget.onSelectEngine == null
+          ? null
+          : const Icon(Icons.expand_more),
+    );
+    if (widget.onSelectEngine == null) return tile;
+    return PopupMenuButton<ReaderEngine>(
+      key: const Key('voice-engine'),
+      tooltip: strings.readerEnginePicker,
+      enabled: !widget.isSwitchingEngine,
+      onSelected: widget.onSelectEngine,
+      itemBuilder: (_) => [
+        for (final choice in {
+          ...EnginePack.downloadableEngines,
+          if (engine != null) engine,
+        })
+          CheckedPopupMenuItem(
+            key: Key('voice-engine-${choice.name}'),
+            value: choice,
+            checked: choice == engine,
+            child: Text(choice.label),
+          ),
+      ],
+      child: tile,
+    );
+  }
 
-  final VoiceOption voice;
+  Widget _voiceCatalog(AppStrings strings) => FutureBuilder<List<VoiceOption>>(
+    future: _catalog,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(strings.voiceLoadFailed),
+              if (widget.loadVoices != null)
+                TextButton(
+                  onPressed: () {
+                    final catalog = widget.loadVoices!();
+                    setState(() {
+                      _catalog = catalog;
+                    });
+                  },
+                  child: Text(strings.voiceRetry),
+                ),
+            ],
+          ),
+        );
+      }
 
-  @override
-  Widget build(BuildContext context) {
-    final file = voice.avatarFile;
-    final asset = voice.avatarAsset;
-    const fallback = Icon(Icons.person_outline);
-    return CircleAvatar(
-      child: file == null && asset == null
-          ? fallback
-          : ClipOval(
-              child: SizedBox.square(
-                dimension: 40,
-                child: file != null
-                    ? Image.file(
-                        file,
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => _bundled(asset, fallback),
-                      )
-                    : _bundled(asset, fallback),
+      final catalog = snapshot.data ?? const <VoiceOption>[];
+      if (catalog.isEmpty) return Center(child: Text(strings.noVoices));
+      final query = _view == _VoiceView.search
+          ? _searchKey(_search.text.trim())
+          : '';
+      final gender = _view == _VoiceView.browse ? null : _gender;
+      final visible = catalog.where((voice) {
+        if (gender != null && voice.gender != gender) return false;
+        if (query.isEmpty) return true;
+        final text = '${voice.name} ${voice.id} ${voice.description}';
+        return _searchKey(text).contains(query);
+      }).toList();
+      final candidate = _candidate;
+      final canSelect =
+          candidate != null &&
+          candidate.id != widget.selectedVoiceId &&
+          visible.contains(candidate) &&
+          widget.onSelectVoice != null;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_view == _VoiceView.search) _searchField(strings),
+          if (_view == _VoiceView.filters) _genderFilters(strings, catalog),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Text(
+              strings.installedVoices(catalog.length),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Expanded(
+            child: visible.isEmpty
+                ? Center(child: Text(strings.noMatchingVoices))
+                : ListView.separated(
+                    key: ValueKey(_view),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) =>
+                        _voiceRow(visible[index], strings),
+                  ),
+          ),
+          if (widget.onSelectVoice != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: FilledButton(
+                key: const Key('voice-select'),
+                onPressed: canSelect
+                    ? () {
+                        FocusScope.of(context).unfocus();
+                        setState(_stopPreview);
+                        widget.onSelectVoice!(candidate);
+                      }
+                    : null,
+                child: Text(
+                  candidate != null && candidate.id == widget.selectedVoiceId
+                      ? strings.selectedVoice
+                      : strings.voiceSelect,
+                ),
               ),
             ),
+        ],
+      );
+    },
+  );
+
+  Widget _searchField(AppStrings strings) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    child: TextField(
+      key: const Key('voice-search'),
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search),
+        labelText: strings.searchVoices,
+        border: const OutlineInputBorder(),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: strings.clearVoiceSearch,
+                icon: const Icon(Icons.clear),
+                onPressed: () => setState(_search.clear),
+              ),
+      ),
+      onChanged: (_) => setState(() {}),
+    ),
+  );
+
+  Widget _genderFilters(AppStrings strings, List<VoiceOption> catalog) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(
+          spacing: 8,
+          children: [
+            for (final (gender, label) in [
+              (null, strings.voiceFilterAll),
+              (VoiceGender.female, strings.voiceFilterFemale),
+              (VoiceGender.male, strings.voiceFilterMale),
+            ])
+              if (gender == null ||
+                  catalog.any((voice) => voice.gender == gender))
+                ChoiceChip(
+                  key: Key('voice-gender-${gender?.name ?? 'all'}'),
+                  label: Text(label),
+                  selected: _gender == gender,
+                  onSelected: (_) => setState(() => _gender = gender),
+                ),
+          ],
+        ),
+      );
+
+  Widget _voiceRow(VoiceOption voice, AppStrings strings) {
+    final active = widget.selectedVoiceId == voice.id;
+    final candidate = _candidate?.id == voice.id;
+    final previewing = candidate && _previewRequest != null;
+    final description = voice.description;
+    return ListTile(
+      key: Key('voice-row-${voice.id}'),
+      leading: VoiceAvatar(file: voice.avatarFile, asset: voice.avatarAsset),
+      title: Row(
+        children: [
+          Flexible(child: Text(voice.name)),
+          if (active) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.check, size: 18, semanticLabel: strings.selectedVoice),
+          ],
+        ],
+      ),
+      subtitle: Text(
+        description.isEmpty || description == voice.name
+            ? switch (voice.gender) {
+                VoiceGender.female => strings.voiceFilterFemale,
+                VoiceGender.male => strings.voiceFilterMale,
+                null => voice.id,
+              }
+            : description,
+      ),
+      selected: active,
+      tileColor: candidate
+          ? Theme.of(context).colorScheme.surfaceContainer
+          : null,
+      selectedTileColor: candidate
+          ? Theme.of(context).colorScheme.surfaceContainer
+          : null,
+      trailing: widget.loadPreview == null
+          ? null
+          : IconButton(
+              tooltip: previewing
+                  ? strings.voiceStopPreview
+                  : strings.voicePreview,
+              onPressed: () => _preview(voice),
+              icon: previewing && !_sampleReady
+                  ? SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: strings.voiceLoadingPreview,
+                      ),
+                    )
+                  : Icon(
+                      previewing
+                          ? Icons.stop_circle_outlined
+                          : Icons.play_circle_outline,
+                    ),
+            ),
+      onTap: widget.onSelectVoice == null && widget.loadPreview == null
+          ? null
+          : () => _preview(voice),
     );
   }
-
-  Widget _bundled(String? asset, Widget fallback) => asset == null
-      ? fallback
-      : Image.asset(
-          asset,
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => fallback,
-        );
 }
 
 final _vietnameseSearchLetters = {

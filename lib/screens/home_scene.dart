@@ -5,6 +5,7 @@ import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
+import 'package:vie_app/widgets/voice_avatar.dart';
 
 class HomeScene extends StatefulWidget {
   const HomeScene({
@@ -146,7 +147,10 @@ class _HomeSceneState extends State<HomeScene> {
                     ListTile(
                       key: const Key('reader-voice'),
                       dense: true,
-                      leading: const Icon(Icons.record_voice_over_outlined),
+                      leading: VoiceAvatar(
+                        file: widget.playback?.voiceAvatarFile,
+                        asset: widget.playback?.voiceAvatarAsset,
+                      ),
                       title: Text(s.voicePicker),
                       subtitle: voice.isEmpty ? null : Text(voice),
                       trailing: const Icon(Icons.chevron_right),

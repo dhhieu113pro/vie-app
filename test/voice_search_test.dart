@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/screens/voice_list_screen.dart';
@@ -41,6 +43,8 @@ void main() {
           .image,
       const AssetImage('assets/voices/kokoro/af_heart.webp'),
     );
+    await tester.tap(find.byKey(const Key('voice-filters-tab')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('voice-gender-female')));
     await tester.pumpAndSettle();
     expect(female, findsOneWidget);
@@ -75,7 +79,7 @@ void main() {
             ),
           ],
           selectedVoiceId: 'voice-a',
-          onSelectVoice: (id, _) => selectedId = id,
+          onSelectVoice: (voice) => selectedId = voice.id,
         ),
       ),
     );
@@ -89,25 +93,29 @@ void main() {
       tester.widget<Image>(portrait).image,
       const AssetImage('assets/voices/vieneu/manh_dung.webp'),
     );
+    await tester.tap(find.byKey(const Key('voice-filters-tab')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('voice-gender-female')));
     await tester.pumpAndSettle();
     expect(first, findsNothing);
     expect(second, findsOneWidget);
+    await tester.tap(find.byKey(const Key('voice-search-tab')));
+    await tester.pumpAndSettle();
     await tester.enterText(search, 'dang');
     await tester.pumpAndSettle();
     expect(second, findsNothing);
-    await tester.tap(find.byKey(const Key('voice-gender-male')));
+    await tester.tap(find.byKey(const Key('voice-filters-tab')));
     await tester.pumpAndSettle();
-    expect(first, findsOneWidget);
     await tester.tap(find.byKey(const Key('voice-gender-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice-search-tab')));
     await tester.pumpAndSettle();
 
     await tester.enterText(search, '  DANG QUOC TUAN  ');
     await tester.pumpAndSettle();
     expect(first, findsOneWidget);
     expect(second, findsNothing);
-    await tester.tap(first);
-    expect(selectedId, 'voice-a');
+    expect(selectedId, isNull);
 
     await tester.enterText(search, 'giọng miền nam');
     await tester.pumpAndSettle();
@@ -124,4 +132,49 @@ void main() {
     expect(second, findsOneWidget);
     expect(find.byTooltip('Xóa tìm kiếm'), findsNothing);
   });
+
+  testWidgets(
+    'preview leaves the current voice in place until Select is tapped',
+    (tester) async {
+      final preview = Completer<String>();
+      VoiceOption? previewed;
+      VoiceOption? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VoiceListScreen(
+            locale: const Locale('en'),
+            loadVoices: () async => const [
+              VoiceOption(id: 'first', name: 'Hana'),
+              VoiceOption(id: 'second', name: 'Emma'),
+            ],
+            selectedVoiceId: 'first',
+            loadPreview: (voice) {
+              previewed = voice;
+              return preview.future;
+            },
+            onSelectVoice: (voice) => selected = voice,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final select = find.byKey(const Key('voice-select'));
+      expect(tester.widget<FilledButton>(select).onPressed, isNull);
+      await tester.tap(find.text('Emma'));
+      await tester.pump();
+      expect(previewed?.id, 'second');
+      expect(selected, isNull);
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const Key('voice-row-first')))
+            .selected,
+        isTrue,
+      );
+
+      await tester.tap(select);
+      preview.complete('/unused.wav');
+      await tester.pumpAndSettle();
+      expect(selected?.id, 'second');
+      expect(find.text('Could not play the voice sample.'), findsNothing);
+    },
+  );
 }

@@ -102,7 +102,10 @@ class LocalSynthesisClient
     try {
       await waitForAudioWrites();
       if (!modelInstalled(_root, engine)) {
-        throw PlaybackException('${engine.label} is not installed');
+        throw PlaybackException(
+          '${engine.label} is not installed',
+          statusCode: 400,
+        );
       }
       final marker = File('${support.path}/engine.json');
       final draft = File('${marker.path}.part');

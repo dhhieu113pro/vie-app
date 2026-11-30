@@ -6,6 +6,7 @@ import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
+import 'package:vie_app/widgets/voice_avatar.dart';
 
 /// Persistent active-session bar floating above the bottom tab bar (Stitch).
 class MiniPlayer extends StatelessWidget {
@@ -49,10 +50,17 @@ class MiniPlayer extends StatelessWidget {
           section.isEmpty ? strings.noReadingTitle : section,
           preparing
               ? voice
-              : voice.isEmpty || controller.isBuffering
+              : voice.isEmpty
               ? status
               : '$voice · $status',
           strings,
+          portrait: voice.isEmpty
+              ? null
+              : VoiceAvatar(
+                  file: controller.voiceAvatarFile,
+                  asset: controller.voiceAvatarAsset,
+                  radius: 18,
+                ),
           preparing: preparing,
         );
       },
@@ -77,6 +85,7 @@ class MiniPlayer extends StatelessWidget {
     String title,
     String subtitle,
     AppStrings strings, {
+    Widget? portrait,
     bool preparing = false,
   }) {
     final colors = Theme.of(context).colorScheme;
@@ -104,19 +113,20 @@ class MiniPlayer extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Row(
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: p.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.menu_book,
-                    size: 18,
-                    color: p.onPrimaryContainer,
-                  ),
-                ),
+                portrait ??
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: p.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.menu_book,
+                        size: 18,
+                        color: p.onPrimaryContainer,
+                      ),
+                    ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

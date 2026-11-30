@@ -107,6 +107,10 @@ void main() {
     await tester.tap(voice);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('voice-row-M1')));
+    await tester.pump();
+    expect(synthesis.calls, ['Xin chào! Đây là giọng đọc mẫu của tôi.']);
+    synthesis.calls.clear();
+    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(playback.voiceName, 'Mạnh Dũng');
     await tester.tap(find.byKey(const Key('player-speed')));
@@ -244,6 +248,10 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     await tester.pumpAndSettle();
     expect(find.byType(VoiceListScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('voice-row-M1')));
+    await tester.pump();
+    expect(synthesis.calls, ['Xin chào! Đây là giọng đọc mẫu của tôi.']);
+    synthesis.calls.clear();
+    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(playback.voiceName, 'Mạnh Dũng');
     expect(playback.voiceId, 'M1');

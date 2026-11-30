@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -307,6 +308,14 @@ class PlaybackController extends ChangeNotifier {
   final Future<void> Function(double)? setPlaybackSpeed;
   String voiceId;
   String voiceName;
+  File? _voiceAvatarFile;
+  String? _voiceAvatarAsset;
+
+  File? get voiceAvatarFile => _voiceAvatarFile;
+  String? get voiceAvatarAsset =>
+      _voiceAvatarAsset ??
+      voicePortrait(_readerEngine?.modelId, selectedVoiceId)?.asset;
+
   final String defaultVoiceId;
   ReaderEngine? _readerEngine;
   ReaderEngine? get readerEngine => _readerEngine;
@@ -323,10 +332,15 @@ class PlaybackController extends ChangeNotifier {
   String get voiceDisplayName {
     final id = selectedVoiceId;
     if (voiceName.isNotEmpty && voiceName != id) return voiceName;
-    return _readerEngine == ReaderEngine.supertonic
-        ? supertonicVoiceNames[id] ?? id
-        : id;
+    return switch (_readerEngine) {
+      ReaderEngine.kokoro => kokoroVoiceNames[id] ?? id,
+      ReaderEngine.supertonic => supertonicVoiceNames[id] ?? id,
+      ReaderEngine.vieneu ||
+      ReaderEngine.nano when id == 'ngoc_huyen' => 'Ngọc Huyền',
+      _ => id,
+    };
   }
+
   Future<void> Function(double)? get _localSpeed =>
       _readerEngine == null || _readerEngine!.isVieNeu
           ? setPlaybackSpeed
@@ -596,6 +610,8 @@ class PlaybackController extends ChangeNotifier {
       _readerEngine = engine;
       voiceId = '';
       voiceName = engine.isVieNeu ? 'Ngọc Huyền' : '';
+      _voiceAvatarFile = null;
+      _voiceAvatarAsset = null;
       _message = '';
       _invalidateAudio();
       await setPlaybackSpeed?.call(_localSpeed == null ? 1.0 : speed);
@@ -605,11 +621,27 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  void setVoice({required String id, required String name}) {
-    if (voiceId == id && voiceName == name) return;
+  void setVoice({
+    required String id,
+    required String name,
+    File? avatarFile,
+    String? avatarAsset,
+  }) {
+    final voiceChanged = voiceId != id || voiceName != name;
+    if (!voiceChanged &&
+        _voiceAvatarFile?.path == avatarFile?.path &&
+        _voiceAvatarAsset == avatarAsset) {
+      return;
+    }
     voiceId = id;
     voiceName = name;
-    _invalidateAudio();
+    _voiceAvatarFile = avatarFile;
+    _voiceAvatarAsset = avatarAsset;
+    if (voiceChanged) {
+      _invalidateAudio();
+    } else {
+      notifyListeners();
+    }
   }
 
   Future<void> generateSection(int index) =>

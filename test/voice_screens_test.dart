@@ -35,7 +35,7 @@ void main() {
             VoiceOption(id: 'ngoc_huyen', name: 'Ngọc Huyền'),
           ],
           selectedVoiceId: 'quoc-tuan-b',
-          onSelectVoice: (voice, _) => id = voice,
+          onSelectVoice: (voice) => id = voice.id,
         ),
       ),
     );
@@ -46,10 +46,15 @@ void main() {
     expect(tester.widget<ListTile>(selected).selected, isTrue);
     expect(find.byKey(const Key('voice-list-back')), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('voice-search-tab')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('voice-search')), 'ngoc_huyen');
     await tester.pumpAndSettle();
     expect(find.text('Quốc Tuấn'), findsNothing);
     await tester.tap(find.text('Ngọc Huyền'));
+    await tester.pumpAndSettle();
+    expect(id, isNull);
+    await tester.tap(find.byKey(const Key('voice-select')));
     expect(id, 'ngoc_huyen');
   });
 

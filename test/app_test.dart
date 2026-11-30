@@ -18,6 +18,7 @@ import 'package:vie_app/screens/welcome_screen.dart';
 import 'package:vie_app/widgets/mini_player.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/online_catalog.dart';
 
 import 'support/fakes.dart';
@@ -26,12 +27,11 @@ const tabLabels = [
   'Đọc',
   'Trên thiết bị',
   if (AppShell.onlineTabEnabled) 'Cộng đồng',
+  'Giọng đọc',
   'Cài đặt',
 ];
 
-Finder shellStack() => find.byWidgetPredicate(
-      (w) => w is IndexedStack && w.children.length == tabLabels.length,
-    );
+Finder shellStack() => find.byKey(const Key('app-destinations'));
 
 void main() {
   testWidgets('shell respects the Community flag and keeps Add centered',
@@ -40,7 +40,7 @@ void main() {
     final labels = <String>[];
     for (final t in tester.widgetList<Text>(find.byType(Text))) {
       final s = t.data ?? '';
-      if (s == 'Đọc' || s == 'Trên thiết bị' || s == 'Cộng đồng' || s == 'Cài đặt') {
+      if (tabLabels.contains(s)) {
         labels.add(s);
       }
     }
@@ -259,8 +259,9 @@ void main() {
     expect(find.byType(CreateVoiceScreen), findsOneWidget);
   });
 
-  testWidgets('settings voice picker selects the voice shown on Home',
+  testWidgets('Voices selection supplies the portrait and name across the reader',
       (tester) async {
+    const portrait = 'assets/voices/vieneu/manh_dung.webp';
     final playback = PlaybackController(
       synthesis: FakeSynthesisClient(),
       audio: FakeAudioSink(),
@@ -268,19 +269,52 @@ void main() {
       actions: FakeAudioActions(),
     )..setDocument('Doc', 'Một đoạn.');
     addTearDown(playback.dispose);
-    await tester.pumpWidget(App(playback: playback, loadVoices: fakeVoiceCatalog));
-    await tester.tap(find.text('Cài đặt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-voices')));
+    await tester.pumpWidget(App(
+      playback: playback,
+      loadVoices: () async => const [
+        VoiceOption(id: 'M1', name: 'Mạnh Dũng', avatarAsset: portrait),
+      ],
+    ));
+    await tester.tap(find.byKey(const ValueKey('Giọng đọc')));
     await tester.pumpAndSettle();
     expect(find.byType(VoiceListScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('voice-row-M1')));
+    await tester.pump();
+    expect(playback.voiceId, isEmpty);
+    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(playback.voiceId, 'M1');
-    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byType(VoiceListScreen), findsOneWidget);
+
+    void expectVoiceIn(String key) {
+      final control = find.byKey(Key(key));
+      expect(find.descendant(of: control, matching: find.text('Mạnh Dũng')),
+          findsOneWidget);
+      final image = find.descendant(of: control, matching: find.byType(Image));
+      expect(tester.widget<Image>(image).image, const AssetImage(portrait));
+    }
+
+    await tester.tap(find.text('Cài đặt'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-voices')), findsNothing);
     await tester.tap(find.text('Đọc'));
     await tester.pumpAndSettle();
-    expect(find.text('Mạnh Dũng'), findsOneWidget);
+    expectVoiceIn('reader-voice');
+
+    await tester.tap(find.byKey(const Key('nav-add-document')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-new-document')));
+    await tester.pumpAndSettle();
+    expectVoiceIn('reader-edit-voice');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await playback.playDocument();
+    await tester.tap(find.text('Trên thiết bị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mini-player-bar')));
+    await tester.pumpAndSettle();
+    expectVoiceIn('player-voice');
   });
 
   testWidgets('settings opens Welcome without leaving the app', (tester) async {

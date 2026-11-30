@@ -36,7 +36,7 @@ Widget _wrap(Widget child) => MaterialApp(
     );
 
 void main() {
-  testWidgets('Read and Settings share the active engine and its voice picker',
+  testWidgets('Read and Voices share the active engine and its voice picker',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -83,14 +83,29 @@ void main() {
     expect(find.text('Cần cài đặt mô hình cho Supertonic 3.'), findsOneWidget);
     expect(find.text('Tải mô hình'), findsOneWidget);
 
-    await tester.tap(find.text('Cài đặt'));
+    expect(playback.voiceDisplayName, 'Hana');
+    await tester.tap(find.byKey(const ValueKey('Giọng đọc')));
     await tester.pumpAndSettle();
-    expect(find.text('Bộ đọc đang dùng · Kokoro'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-voices')));
+    final voiceEngine = find.byKey(const Key('voice-engine'));
+    await tester.tap(voiceEngine);
     await tester.pumpAndSettle();
-    expect(find.text('Bộ đọc đang dùng · Kokoro'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('voice-engine-vieneu')));
+    await tester.pumpAndSettle();
+    expect(playback.readerEngine, ReaderEngine.vieneu);
+    expect(find.text('Ngọc Huyền'), findsOneWidget);
+    await tester.tap(voiceEngine);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice-engine-kokoro')));
+    await tester.pumpAndSettle();
+    expect(playback.readerEngine, ReaderEngine.kokoro);
+    expect(find.text('Kokoro'), findsOneWidget);
     expect(find.text('Ngọc Huyền'), findsNothing);
     await tester.tap(find.text('Emma'));
+    await tester.pump();
+    expect(synthesis.voiceId, 'bf_emma');
+    expect(synthesis.language, 'en-gb');
+    expect(playback.selectedVoiceId, 'af_heart');
+    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
 
     await playback.generateSection(0);
@@ -175,13 +190,15 @@ void main() {
       locale: const Locale('vi'),
       selectedVoiceId: 'F1',
       loadVoices: fakeVoiceCatalog,
-      onSelectVoice: (id, name) {
-        picked = name;
-        pickedId = id;
+      onSelectVoice: (voice) {
+        picked = voice.name;
+        pickedId = voice.id;
       },
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('voice-row-M1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice-select')));
     await tester.pumpAndSettle();
     expect(picked, 'Mạnh Dũng');
     expect(pickedId, 'M1');
