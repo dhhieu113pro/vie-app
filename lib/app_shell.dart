@@ -741,7 +741,6 @@ class _AppShellState extends State<AppShell> {
                             ? null
                             : _openVoiceClone,
                         onOpenWelcome: _openWelcome,
-                        onImportDocument: _importDocument,
                       ),
                     ],
                   ),

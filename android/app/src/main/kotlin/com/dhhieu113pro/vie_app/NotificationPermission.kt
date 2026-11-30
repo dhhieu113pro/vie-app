@@ -4,8 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -17,7 +20,23 @@ internal class NotificationPermission(private val activity: Activity) {
         when (call.method) {
             "notificationStatus" -> result.success(status())
             "requestNotifications" -> request(result)
+            "openNotificationSettings" -> openSettings(result)
             else -> result.notImplemented()
+        }
+    }
+
+    private fun openSettings(result: MethodChannel.Result) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+        }
+        try {
+            activity.startActivity(intent)
+            result.success(null)
+        } catch (error: RuntimeException) {
+            result.error("notification_settings_failed", error.message, null)
         }
     }
 

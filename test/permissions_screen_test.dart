@@ -13,8 +13,8 @@ const _channel = MethodChannel('vieneu/permissions');
 const _request = Key('permission-notifications-request');
 
 void main() {
-  final messenger = TestWidgetsFlutterBinding.ensureInitialized()
-      .defaultBinaryMessenger;
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(_channel, null));
 
   testWidgets(
@@ -54,10 +54,14 @@ void main() {
     },
   );
 
-  testWidgets('shows a blocked notification status without a request button', (
+  testWidgets('blocked notification permission opens Android settings', (
     tester,
   ) async {
-    messenger.setMockMethodCallHandler(_channel, (_) async => 'blocked');
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      calls.add(call.method);
+      return call.method == 'notificationStatus' ? 'blocked' : null;
+    });
     await tester.pumpWidget(
       MaterialApp(
         home: PermissionsScreen(
@@ -72,34 +76,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(_request), findsNothing);
+    await tester.tap(
+      find.byKey(const Key('permission-notifications-settings')),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, ['notificationStatus', 'openNotificationSettings']);
   });
 
-  testWidgets('Settings opens permissions and offers the file chooser', (
-    tester,
-  ) async {
-    final locale = LocaleController(const Locale('en'));
-    final theme = ThemeModeController();
-    var imports = 0;
-    addTearDown(locale.dispose);
-    addTearDown(theme.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SettingsScreen(
-            localeController: locale,
-            themeModeController: theme,
-            onImportDocument: () => imports++,
+  testWidgets(
+    'Permissions explains document access without an import shortcut',
+    (tester) async {
+      final locale = LocaleController(const Locale('en'));
+      final theme = ThemeModeController();
+      addTearDown(locale.dispose);
+      addTearDown(theme.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SettingsScreen(
+              localeController: locale,
+              themeModeController: theme,
+            ),
           ),
         ),
-      ),
-    );
-    final permissions = find.byKey(const Key('settings-permissions'));
-    await tester.ensureVisible(permissions);
-    await tester.tap(permissions);
-    await tester.pumpAndSettle();
-    expect(find.text('Permissions & Notifications'), findsOneWidget);
-    expect(find.textContaining('Vie can use its own storage'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('permission-storage')));
-    expect(imports, 1);
-  });
+      );
+      final permissions = find.byKey(const Key('settings-permissions'));
+      await tester.ensureVisible(permissions);
+      await tester.tap(permissions);
+      await tester.pumpAndSettle();
+      expect(find.text('Permissions & Notifications'), findsOneWidget);
+      expect(
+        find.textContaining('Vie gets access to the file you select'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('permission-storage')), findsNothing);
+    },
+  );
 }

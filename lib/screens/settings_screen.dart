@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:vie_app/app_brand.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/screens/open_source_credits_screen.dart';
 import 'package:vie_app/screens/permissions_screen.dart';
 import 'package:vie_app/screens/storage_screen.dart';
 import 'package:vie_app/services/app_storage.dart';
@@ -21,7 +21,6 @@ class SettingsScreen extends StatelessWidget {
     this.onOpenEngines,
     this.onOpenVoiceClone,
     this.onOpenWelcome,
-    this.onImportDocument,
     this.bufferSettings,
     this.playback,
     this.storage,
@@ -33,7 +32,6 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback? onOpenEngines;
   final VoidCallback? onOpenVoiceClone;
   final VoidCallback? onOpenWelcome;
-  final VoidCallback? onImportDocument;
   final PlaybackBuffer? bufferSettings;
   final PlaybackController? playback;
   final AppStorage? storage;
@@ -181,7 +179,6 @@ class SettingsScreen extends StatelessWidget {
                     builder: (_) => PermissionsScreen(
                       strings: s,
                       showNotifications: Platform.isAndroid,
-                      onImportDocument: onImportDocument,
                     ),
                   ),
                 ),
@@ -217,12 +214,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               _SettingRow(
-                key: const Key('settings-open-source-licenses'),
+                key: const Key('settings-open-source-credits'),
                 icon: Icons.code,
-                title: s.openSourceLicenses,
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: appTitle,
+                title: s.openSourceCredits,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OpenSourceCreditsScreen(strings: s),
+                  ),
                 ),
               ),
               _SettingRow(

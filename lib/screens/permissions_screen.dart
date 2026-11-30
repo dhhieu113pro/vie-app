@@ -9,12 +9,10 @@ class PermissionsScreen extends StatefulWidget {
     super.key,
     required this.strings,
     required this.showNotifications,
-    this.onImportDocument,
   });
 
   final AppStrings strings;
   final bool showNotifications;
-  final VoidCallback? onImportDocument;
 
   @override
   State<PermissionsScreen> createState() => _PermissionsScreenState();
@@ -24,11 +22,36 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
   static const _channel = MethodChannel('vieneu/permissions');
   _NotificationAccess? _access;
   bool _requesting = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (widget.showNotifications && !_requesting) {
+          _readAccess('notificationStatus');
+        }
+      },
+    );
     if (widget.showNotifications) _readAccess('notificationStatus');
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openNotificationSettings() async {
+    try {
+      await _channel.invokeMethod<void>('openNotificationSettings');
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.strings.notificationUnavailable)),
+      );
+    }
   }
 
   Future<void> _readAccess(String method) async {
@@ -98,29 +121,24 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
                           child: Text(s.notificationAllow),
                         ),
                       ),
+                    if (_access == _NotificationAccess.blocked)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: OutlinedButton(
+                          key: const Key('permission-notifications-settings'),
+                          onPressed: _openNotificationSettings,
+                          child: Text(s.openNotificationSettings),
+                        ),
+                      ),
                   ],
                 ),
               ),
             Card(
               margin: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: Text(s.storageTitle),
-                    subtitle: Text(s.storagePermissionDescription),
-                  ),
-                  if (widget.onImportDocument != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: OutlinedButton(
-                        key: const Key('permission-storage'),
-                        onPressed: widget.onImportDocument,
-                        child: Text(s.chooseStorageFile),
-                      ),
-                    ),
-                ],
+              child: ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(s.storageTitle),
+                subtitle: Text(s.storagePermissionDescription),
               ),
             ),
           ],

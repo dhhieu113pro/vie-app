@@ -35,7 +35,7 @@
 
 For the store listing, credit VieNeu by Phạm Nguyễn Ngọc Bảo and
 contributors, Kokoro by hexgrad and ONNX Community, and Supertonic by Supertone.
-See Settings, then Open source licenses and credits.
+See Settings, then Open source credits.
 
 Confirm the distribution rights for the exact enhanced VieNeu Turbo export and
 the bundled preset-voice artwork. The current upstream notice lists no license

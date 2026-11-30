@@ -70,7 +70,11 @@ class AppStrings {
   String get privacyNetwork => _t('privacyNetwork');
   String get privacyDeletion => _t('privacyDeletion');
   String get privacyContact => _t('privacyContact');
-  String get openSourceLicenses => _t('openSourceLicenses');
+  String get openSourceCredits => _t('openSourceCredits');
+  String get engineCredits => _t('engineCredits');
+  String get thirdPartyNotices => _t('thirdPartyNotices');
+  String get softwareLicenses => _t('softwareLicenses');
+  String get noticeOpenFailed => _t('noticeOpenFailed');
   String get filterAll => _t('filterAll');
   String get filterReading => _t('filterReading');
   String get filterFavorites => _t('filterFavorites');
@@ -285,7 +289,7 @@ class AppStrings {
   String get notificationBlocked => _t('notificationBlocked');
   String get notificationUnavailable => _t('notificationUnavailable');
   String get notificationAllow => _t('notificationAllow');
-  String get chooseStorageFile => _t('chooseStorageFile');
+  String get openNotificationSettings => _t('openNotificationSettings');
   String get storagePermissionDescription => _t('storagePermissionDescription');
   String get setupTitle => _t('setupTitle');
   String get setupSubtitle => _t('setupSubtitle');
@@ -356,7 +360,12 @@ const Map<String, String> _enStrings = {
       'You can delete documents in the library and clear generated audio in Settings. Exporting or sharing sends a copy to the destination you choose. Your operating system may back up eligible app data using your device settings.',
   'privacyContact':
       'For privacy questions, use the developer contact in the Vie listing on Google Play.',
-  'openSourceLicenses': 'Open source licenses and credits',
+  'openSourceCredits': 'Open source credits',
+  'engineCredits':
+      'Vie uses VieNeu by Phạm Nguyễn Ngọc Bảo and contributors, Kokoro by hexgrad and ONNX Community, and Supertonic by Supertone.',
+  'thirdPartyNotices': 'Vie third-party notices',
+  'softwareLicenses': 'Software licenses',
+  'noticeOpenFailed': 'Could not open the notices.',
   'filterAll': 'All',
   'filterReading': 'Reading',
   'filterFavorites': 'Favorites',
@@ -550,8 +559,8 @@ const Map<String, String> _enStrings = {
   'notificationBlocked': 'Notifications are blocked on this device.',
   'notificationUnavailable': 'Could not check notification permission.',
   'notificationAllow': 'Allow notifications',
-  'chooseStorageFile': 'Choose a file',
-  'storagePermissionDescription': 'Vie can use its own storage and open files you choose.',
+  'openNotificationSettings': 'Open notification settings',
+  'storagePermissionDescription': 'Vie uses private app storage. When you import a document, Vie gets access to the file you select.',
   'setupTitle': 'Welcome & setup',
   'setupSubtitle': 'Replay first-run voice download',
 };
@@ -621,7 +630,12 @@ const Map<String, String> _viStrings = {
       'Bạn có thể xóa tài liệu trong thư viện và xóa âm thanh đã tạo trong Cài đặt. Khi xuất hoặc chia sẻ, một bản sao được gửi đến nơi bạn chọn. Hệ điều hành có thể sao lưu dữ liệu đủ điều kiện theo cài đặt thiết bị.',
   'privacyContact':
       'Nếu có câu hỏi về quyền riêng tư, hãy liên hệ với nhà phát triển qua trang Vie trên Google Play.',
-  'openSourceLicenses': 'Giấy phép và ghi công mã nguồn mở',
+  'openSourceCredits': 'Ghi công mã nguồn mở',
+  'engineCredits':
+      'Vie sử dụng VieNeu của Phạm Nguyễn Ngọc Bảo và các cộng tác viên, Kokoro của hexgrad và ONNX Community, cùng Supertonic của Supertone.',
+  'thirdPartyNotices': 'Thông báo về thành phần bên thứ ba của Vie',
+  'softwareLicenses': 'Giấy phép phần mềm',
+  'noticeOpenFailed': 'Không thể mở trang thông báo.',
   'filterAll': 'Tất cả',
   'filterReading': 'Đọc dở',
   'filterFavorites': 'Yêu thích',
@@ -817,8 +831,8 @@ const Map<String, String> _viStrings = {
   'notificationBlocked': 'Thông báo đang bị chặn trên thiết bị này.',
   'notificationUnavailable': 'Không kiểm tra được quyền thông báo.',
   'notificationAllow': 'Cho phép thông báo',
-  'chooseStorageFile': 'Chọn tệp',
-  'storagePermissionDescription': 'Vie có thể dùng bộ nhớ riêng và mở tệp bạn chọn.',
+  'openNotificationSettings': 'Mở cài đặt thông báo',
+  'storagePermissionDescription': 'Vie sử dụng bộ nhớ riêng. Khi bạn nhập tài liệu, Vie được cấp quyền truy cập tệp bạn chọn.',
   'setupTitle': 'Chào mừng & thiết lập',
   'setupSubtitle': 'Xem lại phần tải giọng lúc đầu',
 };

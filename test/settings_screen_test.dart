@@ -46,7 +46,7 @@ void main() {
     expect(find.text('English · Dark'), findsOneWidget);
   });
 
-  testWidgets('Settings can open the local privacy policy and software licenses', (
+  testWidgets('Settings opens the privacy policy and credits before the license list', (
     tester,
   ) async {
     final locale = LocaleController(const Locale('en'));
@@ -65,9 +65,15 @@ void main() {
     Navigator.of(tester.element(find.text('Privacy policy'))).pop();
     await tester.pumpAndSettle();
 
-    final licenses = find.byKey(const Key('settings-open-source-licenses'));
-    await tester.ensureVisible(licenses);
-    await tester.tap(licenses);
+    final credits = find.byKey(const Key('settings-open-source-credits'));
+    await tester.ensureVisible(credits);
+    await tester.tap(credits);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kokoro by hexgrad'), findsOneWidget);
+    expect(find.text('Vie third-party notices'), findsOneWidget);
+    expect(find.byType(LicensePage), findsNothing);
+
+    await tester.tap(find.text('Software licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });
