@@ -6,6 +6,7 @@ import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/screens/open_source_credits_screen.dart';
 import 'package:vie_app/screens/permissions_screen.dart';
+import 'package:vie_app/screens/privacy_policy_screen.dart';
 import 'package:vie_app/screens/storage_screen.dart';
 import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/playback.dart';
@@ -183,27 +184,7 @@ class SettingsScreen extends StatelessWidget {
                 title: s.privacyPolicy,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: Text(s.privacyPolicy)),
-                      body: SafeArea(
-                        top: false,
-                        child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            for (final paragraph in [
-                              s.privacyLocal,
-                              s.privacyNetwork,
-                              s.privacyDeletion,
-                              s.privacyContact,
-                            ])
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: Text(paragraph),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    builder: (_) => PrivacyPolicyScreen(strings: s),
                   ),
                 ),
               ),
