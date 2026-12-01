@@ -83,7 +83,9 @@ class _HomeSceneState extends State<HomeScene> {
                 const SizedBox(height: 16),
                 Card(
                   margin: EdgeInsets.zero,
-                  color: theme.colorScheme.primaryContainer,
+                  color: theme.brightness == Brightness.light
+                      ? theme.colorScheme.surfaceContainerHigh
+                      : theme.colorScheme.primaryContainer,
                   child: ListTile(
                     key: const Key('home-continue'),
                     leading: const Icon(Icons.headphones),
