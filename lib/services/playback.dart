@@ -56,7 +56,16 @@ class AudioAsset {
   final double duration;
 }
 
-enum DocumentAudioState { idle, queued, generating, ready }
+enum DocumentAudioState { idle, queued, generating, partial, ready }
+
+typedef DocumentAudioProgress = ({int finished, int total});
+
+extension DocumentAudioProgressState on DocumentAudioProgress {
+  DocumentAudioState get state {
+    if (finished == 0) return DocumentAudioState.idle;
+    return finished == total ? DocumentAudioState.ready : DocumentAudioState.partial;
+  }
+}
 
 class HistoryItem {
   const HistoryItem({
@@ -438,16 +447,33 @@ class PlaybackController extends ChangeNotifier {
     ];
   }
 
+  DocumentAudioProgress get documentAudioProgress =>
+      sectionAudioProgress(_sections.take(_documentSectionCount));
+
+  static DocumentAudioProgress sectionAudioProgress(
+    Iterable<SectionState> sections,
+  ) {
+    var finished = 0;
+    var total = 0;
+    for (final section in sections) {
+      total++;
+      if (_sectionReady(section)) finished++;
+    }
+    return (finished: finished, total: total);
+  }
+
   DocumentAudioState? activeDocumentAudio(String title, String text) {
     if (this.title != title || this.text != text) return null;
     final sections = _sections.take(_documentSectionCount);
-    if (_documentSectionCount > 0 && sections.every((s) => s.state == 'ready')) {
+    final state = documentAudioProgress.state;
+    if (state == DocumentAudioState.ready) {
       return DocumentAudioState.ready;
     }
     if (sections.any((s) => s.state == 'generating')) {
       return DocumentAudioState.generating;
     }
-    return _isPreparing ? DocumentAudioState.queued : DocumentAudioState.idle;
+    if (_isPreparing) return DocumentAudioState.queued;
+    return state;
   }
 
   Object get documentAudioProfile => (
@@ -498,15 +524,8 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
-  Future<bool> hasCachedDocumentAudio(String text) async {
-    final lookup = _cachedAudioLookup();
-    if (lookup == null) return false;
-    final sections = splitDocument(text);
-    for (final section in sections) {
-      if (await lookup(section.text) == null) return false;
-    }
-    return sections.isNotEmpty;
-  }
+  Future<DocumentAudioProgress> cachedDocumentAudioProgress(String text) async =>
+      sectionAudioProgress(await cachedPreviewSections(splitDocument(text)));
 
   Future<List<SectionState>> cachedPreviewSections(
     List<SectionState> sections,
@@ -1130,9 +1149,10 @@ class PlaybackController extends ChangeNotifier {
   }
 
   static bool sectionsReady(Iterable<SectionState> sections) =>
-      sections.isNotEmpty && sections.every(
-        (section) => section.state == 'ready' && section.audioPath.isNotEmpty,
-      );
+      sections.isNotEmpty && sections.every(_sectionReady);
+
+  static bool _sectionReady(SectionState section) =>
+      section.state == 'ready' && section.audioPath.isNotEmpty;
 
   bool get canExportParagraphs =>
       _activeIndex < _documentSectionCount &&

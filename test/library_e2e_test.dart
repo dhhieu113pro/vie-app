@@ -121,8 +121,11 @@ void main() {
       matching: find.byTooltip(label),
     );
 
+    expect(find.text('1/2 finished'), findsOneWidget);
+    expect(find.byTooltip('Partially generated'), findsOneWidget);
     await tester.tap(document);
     await tester.pumpAndSettle();
+    expect(find.text('1/2 finished'), findsOneWidget);
     expect(status(0, 'Generated'), findsOneWidget);
     expect(status(1, 'Pending'), findsOneWidget);
     expect(tester.widget<IconButton>(export).onPressed, isNull);
@@ -135,6 +138,7 @@ void main() {
     playback.setDocument('Another document', 'Still playing.');
     await tester.tap(document);
     await tester.pumpAndSettle();
+    expect(find.text('Fully generated'), findsOneWidget);
     expect(status(1, 'Generated'), findsOneWidget);
     expect(tester.widget<IconButton>(export).onPressed, isNotNull);
 
@@ -280,6 +284,7 @@ void main() {
       playback.setVoice(id: 'other', name: 'Other voice');
       await tester.pumpAndSettle();
       expect(find.byTooltip('Audio not generated'), findsOneWidget);
+      expect(find.text('0/1 finished'), findsOneWidget);
     },
   );
 }

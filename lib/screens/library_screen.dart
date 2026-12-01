@@ -305,22 +305,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
             duration > Duration.zero
         ? position.inMicroseconds / duration.inMicroseconds
         : book.progress;
-    final metadata = Row(
+    final metadata = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Flexible(
-          child: DocumentUpdatedAt(date: book.updatedAt, strings: s),
+        Row(
+          children: [
+            Flexible(child: DocumentUpdatedAt(date: book.updatedAt, strings: s)),
+            if (progress > 0) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${(progress.clamp(0, 1) * 100).round()}%',
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(width: 6),
+        const SizedBox(height: 2),
         DocumentAudioStatus(document: book, playback: playback, strings: s),
-        if (progress > 0) ...[
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              '${(progress.clamp(0, 1) * 100).round()}%',
-              maxLines: 1,
-            ),
-          ),
-        ],
       ],
     );
     final actions = Row(

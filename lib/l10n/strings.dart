@@ -148,6 +148,10 @@ class AppStrings {
   String get audioQueued => _t('audioQueued');
   String get audioGenerating => _t('audioGenerating');
   String get audioReady => _t('audioReady');
+  String get audioPartiallyGenerated => _t('audioPartiallyGenerated');
+  String documentAudioProgress(int finished, int total) => finished == total
+      ? _t('audioFullyGenerated')
+      : _t('audioSectionsFinished').replaceAll('{count}', '$finished/$total');
   String get audioNotGenerated => _t('audioNotGenerated');
   String get noMatchingDocuments => _t('noMatchingDocuments');
   String get librarySelect => _t('librarySelect');
@@ -459,6 +463,9 @@ const Map<String, String> _enStrings = {
   'audioQueued': 'Audio queued',
   'audioGenerating': 'Generating audio…',
   'audioReady': 'Ready to play',
+  'audioFullyGenerated': 'Fully generated',
+  'audioPartiallyGenerated': 'Partially generated',
+  'audioSectionsFinished': '{count} finished',
   'audioNotGenerated': 'Audio not generated',
   'noMatchingDocuments': 'No matching documents',
   'librarySelect': 'Select',
@@ -754,6 +761,9 @@ const Map<String, String> _viStrings = {
   'audioQueued': 'Âm thanh đang chờ tạo',
   'audioGenerating': 'Đang tạo âm thanh…',
   'audioReady': 'Sẵn sàng phát',
+  'audioFullyGenerated': 'Đã tạo đầy đủ',
+  'audioPartiallyGenerated': 'Đã tạo một phần',
+  'audioSectionsFinished': '{count} đã xong',
   'audioNotGenerated': 'Chưa tạo âm thanh',
   'noMatchingDocuments': 'Không tìm thấy tài liệu',
   'librarySelect': 'Chọn',

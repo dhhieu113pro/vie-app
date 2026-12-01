@@ -653,14 +653,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
       (paragraphs[section.paragraph] ??= []).add((index, section));
     }
     final title = _document?.title ?? playback?.title ?? '';
-    final ready = PlaybackController.sectionsReady(sections);
+    final progress = PlaybackController.sectionAudioProgress(sections);
+    final ready = progress.state == DocumentAudioState.ready;
     final failed = sections.any((section) => section.state == 'error');
     final activeStatus = active
         ? playback?.activeDocumentAudio(title, playback.text)
         : null;
-    final status =
-        activeStatus ??
-        (ready ? DocumentAudioState.ready : DocumentAudioState.idle);
+    final status = activeStatus ?? progress.state;
     final colors = Theme.of(context).colorScheme;
     Color paragraphColor(int number) =>
         number.isOdd ? colors.surfaceContainerLow : colors.surfaceContainerHigh;
@@ -684,9 +683,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
               child: Align(
                 key: const Key('reader-audio-status'),
                 alignment: AlignmentDirectional.centerStart,
-                child: failed && status == DocumentAudioState.idle
-                    ? SectionStatus(state: 'error', strings: s)
-                    : DocumentAudioStatusIcon(state: status, strings: s),
+                child: Row(
+                  children: [
+                    if (failed &&
+                        (status == DocumentAudioState.idle ||
+                            status == DocumentAudioState.partial))
+                      SectionStatus(state: 'error', strings: s)
+                    else
+                      DocumentAudioStatusIcon(state: status, strings: s),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: DocumentAudioProgressLabel(progress: progress, strings: s),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (ready && playback != null)

@@ -361,10 +361,12 @@ void main() {
     c.setDocument('Doc', 'Một. Hai. Ba.');
 
     expect(c.activeDocumentAudio(c.title, c.text), DocumentAudioState.idle);
+    expect(c.documentAudioProgress, (finished: 0, total: 3));
     final preparation = c.playDocument();
     expect(c.activeDocumentAudio(c.title, c.text), DocumentAudioState.queued);
     await synthesis.secondStarted.future;
     expect(c.activeDocumentAudio(c.title, c.text), DocumentAudioState.generating);
+    expect(c.documentAudioProgress, (finished: 1, total: 3));
     expect(c.isPreparing, isTrue);
     expect(c.isPlaying, isTrue);
     expect(c.duration, const Duration(seconds: 12));
@@ -381,6 +383,7 @@ void main() {
     synthesis.finishSecond.complete();
     await preparation;
     expect(c.activeDocumentAudio(c.title, c.text), DocumentAudioState.ready);
+    expect(c.documentAudioProgress, (finished: 3, total: 3));
     expect(c.isPreparing, isFalse);
     expect(c.duration, const Duration(seconds: 36));
     expect(audio.playlists.single, ['/tmp/a1.wav', '/tmp/a2.wav', '/tmp/a3.wav']);
