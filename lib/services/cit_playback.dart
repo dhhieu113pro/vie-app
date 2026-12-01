@@ -122,6 +122,18 @@ class LocalSynthesisClient
     }
   }
 
+  Future<void> clearReaderEngine() async {
+    _switchingModel = true;
+    try {
+      await waitForAudioWrites();
+      final marker = File('${support.path}/engine.json');
+      if (await marker.exists()) await marker.delete();
+      _engine = null;
+    } finally {
+      _switchingModel = false;
+    }
+  }
+
   Future<List<VoiceOption>> listVoices({ReaderEngine? engine}) async {
     final selected = engine ?? _engine;
     if (selected == null) return [];

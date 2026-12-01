@@ -4,8 +4,51 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/playback.dart';
 
 void main() {
+  test(
+    'deletes one engine while preserving shared files and custom voices',
+    () async {
+      final root = await Directory.systemTemp.createTemp('engine-storage-');
+      addTearDown(() => root.delete(recursive: true));
+      Future<File> write(String path) async {
+        final file = File('${root.path}/$path');
+        await file.parent.create(recursive: true);
+        return file.writeAsString('123');
+      }
+
+      final turbo = await write('models/vieneu_turbo/config.json');
+      final nano = await write('models/vieneu_nano/config.json');
+      final kokoro = await write('models/kokoro/onnx/model.onnx');
+      final shared = await write('models/moss_onnx/data');
+      final voice = await write('models/voices/huhi-custom/speaker.emb.txt');
+      final partial = await write('engine-downloads/vieneu-turbo/part');
+      final audio = await write('section_audio/section.wav');
+      final storage = AppStorage(
+        modelsRoot: Directory('${root.path}/models'),
+        support: root,
+        audioDir: Directory('${root.path}/audio'),
+        sectionCache: audio.parent,
+        waitForAudioWrites: () async {},
+        deleteReaderAudio: (_) async {},
+      );
+
+      expect((await storage.engineSizes())[ReaderEngine.vieneu], 6);
+      await storage.deleteEngine(ReaderEngine.vieneu);
+      expect(await turbo.exists(), isFalse);
+      expect(await partial.exists(), isFalse);
+      expect(await shared.exists(), isTrue);
+      expect(await nano.exists(), isTrue);
+      await partial.parent.create(recursive: true);
+      await storage.deleteEngine(ReaderEngine.nano);
+      expect(await shared.exists(), isFalse);
+      expect(await kokoro.exists(), isTrue);
+      expect(await voice.exists(), isTrue);
+      expect(await audio.exists(), isTrue);
+    },
+  );
+
   test(
     'counts real files once and clears only generated reader audio',
     () async {
