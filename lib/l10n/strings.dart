@@ -26,6 +26,16 @@ class AppStrings {
   String get onlineList => _t('onlineList');
   String get addDocument => _t('addDocument');
   String get newDocument => _t('newDocument');
+  String numberedDocumentTitle(int number) =>
+      '${_t('numberedDocument')} $number';
+
+  static final _numberedDocument = RegExp(
+    '^(${_enStrings['numberedDocument']}|${_viStrings['numberedDocument']}) ([1-9][0-9]*)\$',
+    caseSensitive: false,
+  );
+
+  static int? documentNumber(String title) =>
+      int.tryParse(_numberedDocument.firstMatch(title)?.group(2) ?? '');
   String get editDocument => _t('editDocument');
   String get playDocument => _t('playDocument');
   String get pauseDocument => _t('pauseDocument');
@@ -330,6 +340,7 @@ const Map<String, String> _enStrings = {
   'tabHome': 'Read',
   'addDocument': 'Add document',
   'newDocument': 'New document',
+  'numberedDocument': 'Document',
   'editDocument': 'Edit document',
   'playDocument': 'Play',
   'pauseDocument': 'Pause',
@@ -606,6 +617,7 @@ const Map<String, String> _viStrings = {
   'tabHome': 'Đọc',
   'addDocument': 'Thêm tài liệu',
   'newDocument': 'Tài liệu mới',
+  'numberedDocument': 'Tài liệu',
   'editDocument': 'Sửa tài liệu',
   'playDocument': 'Phát',
   'pauseDocument': 'Tạm dừng',

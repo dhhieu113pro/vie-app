@@ -48,6 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReaderScreen), findsOneWidget);
     expect(find.text('0 ký tự'), findsOneWidget);
+    expect(find.text('Tài liệu 1'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('reader-title-editor')),
       '  Bản tin buổi sáng  ',
@@ -270,7 +271,7 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     await tester.tap(find.byKey(const Key('reader-done')));
     await tester.pumpAndSettle();
 
-    expect(playback.title, 'Tài liệu không có tiêu đề');
+    expect(playback.title, 'Tài liệu 1');
     expect(playback.text, longText);
     expect(playback.sections.length, greaterThan(5));
     expect(playback.sections.first.text, contains('Ẩm thực Việt Nam'));

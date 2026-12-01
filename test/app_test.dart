@@ -452,7 +452,7 @@ void main() {
     await tester.tap(find.text('Trên thiết bị'));
     await tester.pumpAndSettle();
     expect(find.text('Thư viện tài liệu'), findsOneWidget);
-    await tester.tap(find.text('Một đoạn. Hai đoạn.').first);
+    await tester.tap(find.text('Tài liệu 1').first);
     await tester.pumpAndSettle();
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect(synthesis.calls, ['Một đoạn.', 'Hai đoạn.']);

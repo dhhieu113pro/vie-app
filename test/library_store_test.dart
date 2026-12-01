@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/data/reader_examples.dart';
+import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 
@@ -26,6 +29,27 @@ LibraryBook book(
 );
 
 void main() {
+  test('automatic titles share a durable sequence across locales', () async {
+    final storage = FakeLibraryStorage()
+      ..value = jsonEncode([book('old', title: 'Document 3').toJson()]);
+    final store = LibraryStore(storage);
+    final english = AppStrings(const Locale('en'));
+    final vietnamese = AppStrings(const Locale('vi'));
+    final added = await Future.wait([
+      store.add(book(''), automaticTitle: english.numberedDocumentTitle),
+      store.add(book(''), automaticTitle: vietnamese.numberedDocumentTitle),
+    ]);
+    expect(added.map((entry) => entry.title), ['Document 4', 'Tài liệu 5']);
+    await store.remove(added.last.id);
+
+    final reopened = LibraryStore(storage);
+    final next = await reopened.add(
+      book(''),
+      automaticTitle: english.numberedDocumentTitle,
+    );
+    expect(next.title, 'Document 6');
+  });
+
   test(
     'first import waits for stored books before writing the library',
     () async {

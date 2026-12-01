@@ -27,6 +27,7 @@ class ReaderScreen extends StatefulWidget {
     this.returnToPlayer = false,
     this.playback,
     this.initialDraft,
+    this.suggestedTitle,
     this.initialCategory = '',
     this.categories = const {},
     this.examples = const [],
@@ -44,13 +45,17 @@ class ReaderScreen extends StatefulWidget {
   final bool returnToPlayer;
   final PlaybackController? playback;
   final ({String title, String text})? initialDraft;
+  final String? suggestedTitle;
   final String initialCategory;
   final Set<String> categories;
   final List<LibraryBook> examples;
   final Future<bool> Function(LibraryBook)? onChooseExample;
   final Future<bool> Function()? onPreparePlayback;
-  final Future<DateTime> Function(String title, String text, String category)?
-  onSave;
+  final Future<({String title, DateTime updatedAt})> Function(
+    String title,
+    String text,
+    String category,
+  )? onSave;
   final VoidCallback? onClose;
 
   @override
@@ -84,7 +89,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _hasPreview = !_editing;
     if (draft != null && _editing) {
       if (widget.returnToPlayer) _setPreview(draft.title, draft.text);
-      _titleEditor.text = draft.title;
+      _titleEditor.text = draft.title.isEmpty
+          ? widget.suggestedTitle ?? ''
+          : draft.title;
       _editor.text = draft.text;
     } else if (draft != null) {
       _setPreview(draft.title, draft.text);
@@ -123,7 +130,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (!_editing) return false;
     final saved =
         _document ?? (widget.updatedAt != null ? widget.initialDraft : null);
-    return _titleEditor.text != (saved?.title ?? '') ||
+    return _titleEditor.text != (saved?.title ?? widget.suggestedTitle ?? '') ||
         _editor.text != (saved?.text ?? '') ||
         _category != _savedCategory;
   }
@@ -179,7 +186,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final text = _editor.text;
     if (text.trim().isEmpty || _saving) return false;
     final inputTitle = _titleEditor.text.trim();
-    final title = inputTitle.isEmpty ? strings.untitledDocument : inputTitle;
+    var title = inputTitle.isEmpty ? strings.untitledDocument : inputTitle;
     setState(() => _saving = true);
     final DateTime updatedAt;
     try {
@@ -188,7 +195,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
         await playback!.saveDocument(title, text, previous: _document);
         updatedAt = DateTime.now();
       } else {
-        updatedAt = await save(title, text, _category);
+        final automatic =
+            _document == null &&
+            widget.suggestedTitle != null &&
+            (inputTitle.isEmpty || inputTitle == widget.suggestedTitle);
+        final saved = await save(automatic ? '' : title, text, _category);
+        title = saved.title;
+        updatedAt = saved.updatedAt;
       }
     } catch (_) {
       if (mounted) {
