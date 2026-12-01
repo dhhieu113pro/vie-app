@@ -299,6 +299,21 @@ void main() {
     expect(c.sections, hasLength(1));
   });
 
+  test('sentence splitting handles initials, dialogue and punctuation spacing', () {
+    final sections = PlaybackController.splitDocument(
+      'Mr. Bennet met Mrs. Long and J. Austen . They left. “Why?” she asked. '
+      '“No.” He stayed!\nAnother line .',
+    );
+    expect(sections.map((s) => s.text), [
+      'Mr. Bennet met Mrs. Long and J. Austen.',
+      'They left.',
+      '“Why?” she asked.',
+      '“No.”',
+      'He stayed!',
+      'Another line.',
+    ]);
+  });
+
   test('generateSection marks ready, picks the section and notifies', () async {
     final c = controller();
     c.setDocument('Doc', 'Một. Hai. Ba.');

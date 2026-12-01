@@ -384,7 +384,11 @@ class _AppShellState extends State<AppShell> {
     if (playback.title != book.title ||
         playback.text != book.text ||
         !playback.hasDocumentForPlayer) {
-      playback.setDocument(book.title, book.text);
+      playback.setDocument(
+        book.title,
+        book.text,
+        part: book.parts.length > 1 ? book.parts.first : null,
+      );
     }
     if (play) unawaited(playback.playDocument());
     unawaited(_openPlayer(book: book));
@@ -437,6 +441,10 @@ class _AppShellState extends State<AppShell> {
           },
           onOpenVoices: _openVoices,
           documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
+          document: () {
+            final player = widget.playback;
+            return player == null ? null : _playingBook(player, book);
+          },
           playback: widget.playback,
         ),
       ),

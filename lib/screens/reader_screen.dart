@@ -174,7 +174,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _editor.text.trim().isNotEmpty;
 
   void _loadForPlayback(PlaybackController playback) {
-    if (!_isLoaded(playback)) {
+    if (!_isLoaded(playback) || playback.documentPart != null) {
       final doc = _document!;
       playback.setDocument(doc.title, doc.text);
     }
@@ -219,7 +219,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
             playback.text.isEmpty ||
             (_document != null && _isLoaded(playback))) &&
         (playback.title != title || playback.text != text)) {
-      playback.setDocument(title, text);
+      playback.setDocument(
+        title,
+        text,
+        part: playback.text == text ? playback.documentPart : null,
+      );
     }
     FocusScope.of(context).unfocus();
     setState(() {
@@ -606,7 +610,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (playback == null) {
       return _documentBody(s, null, _previewSections, active: false);
     }
-    if (_isLoaded(playback)) {
+    if (_isLoaded(playback) && playback.documentPart == null) {
       _cachedPreviewKey = null;
       _cachedPreview = null;
       return _documentBody(
@@ -818,6 +822,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         !_editing &&
         playback != null &&
         _isLoaded(playback) &&
+        playback.documentPart == null &&
         playback.playbackTitle != null;
     final isPlaying = hasDocumentPlayback && playback.isPlaying;
     final labels = MaterialLocalizations.of(context);

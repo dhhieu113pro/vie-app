@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/data/library.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/theme/app_palette.dart';
@@ -23,6 +24,7 @@ class PlayerScreen extends StatelessWidget {
     this.onOpenVoices,
     this.playback,
     this.documentUpdatedAt,
+    this.document,
   });
 
   final Locale locale;
@@ -31,6 +33,7 @@ class PlayerScreen extends StatelessWidget {
   final VoidCallback? onOpenVoices;
   final PlaybackController? playback;
   final DateTime? Function()? documentUpdatedAt;
+  final LibraryBook? Function()? document;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +62,9 @@ class PlayerScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(context, s, p),
+            if (document?.call() case final book?
+                when playback != null && book.parts.length > 1)
+              _partPicker(context, s, book),
             const SizedBox(height: 10),
             Expanded(
               child: _SectionList(
@@ -154,6 +160,62 @@ class PlayerScreen extends StatelessWidget {
       ),
     ],
   );
+
+  Widget _partPicker(BuildContext context, AppStrings s, LibraryBook book) {
+    final player = playback!;
+    final selected = player.documentPart;
+    final isPdf = book.format == 'pdf';
+    String label(DocumentPart part) => part.title.isEmpty
+        ? s.documentPartNumber(part.number, isPdf: isPdf)
+        : part.title;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: PopupMenuButton<int>(
+        key: const Key('player-document-parts'),
+        tooltip: isPdf ? s.documentPages : s.documentChapters,
+        initialValue: selected == null ? 0 : book.parts.indexOf(selected) + 1,
+        enabled: !player.isSwitchingEngine && !player.isExporting,
+        onSelected: (choice) async {
+          final part = choice == 0 ? null : book.parts[choice - 1];
+          if (part == player.documentPart) return;
+          final play = player.isPlaying;
+          if (player.playbackTitle != null) {
+            await player.stop();
+            if (!context.mounted ||
+                player.title != book.title ||
+                player.text != book.text ||
+                player.documentPart != selected) {
+              return;
+            }
+          }
+          player.setDocument(book.title, book.text, part: part);
+          if (play) await player.playDocument();
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 0, child: Text(s.fullDocument)),
+          for (final (index, part) in book.parts.indexed)
+            PopupMenuItem(value: index + 1, child: Text(label(part))),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  selected == null ? s.fullDocument : label(selected),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _playbackOptions(AppStrings s) => Row(
     children: [
