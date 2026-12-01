@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 /// The range of read-ready text belonging to an imported chapter or page.
 typedef DocumentPart = ({int start, int end, int number, String title});
 
@@ -20,7 +17,6 @@ class LibraryBook {
     this.favorite = false,
     this.progress = 0,
     this.parts = const [],
-    this.thumbnail,
   }) : updatedAt = updatedAt ?? addedAt;
 
   final String id;
@@ -36,7 +32,6 @@ class LibraryBook {
   final bool favorite;
   final double progress;
   final List<DocumentPart> parts;
-  final Uint8List? thumbnail;
 
   LibraryBook copyWith({
     String? id,
@@ -45,7 +40,6 @@ class LibraryBook {
     String? category,
     DateTime? updatedAt,
     bool? favorite,
-    Uint8List? thumbnail,
   }) => LibraryBook(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -58,7 +52,6 @@ class LibraryBook {
     updatedAt: updatedAt ?? this.updatedAt,
     favorite: favorite ?? this.favorite,
     progress: progress,
-    thumbnail: thumbnail ?? this.thumbnail,
     parts: text == null || text == this.text ? parts : const [],
   );
 
@@ -74,7 +67,6 @@ class LibraryBook {
     'updatedAt': updatedAt.toIso8601String(),
     'favorite': favorite,
     'progress': progress,
-    if (thumbnail case final bytes?) 'thumbnail': base64Encode(bytes),
     if (parts.isNotEmpty)
       'parts': [
         for (final part in parts)
@@ -103,18 +95,8 @@ class LibraryBook {
         DateTime.tryParse(json['lastUsedAt'] as String? ?? ''),
     favorite: json['favorite'] as bool? ?? false,
     progress: (json['progress'] as num?)?.toDouble() ?? 0,
-    thumbnail: _readThumbnail(json['thumbnail']),
     parts: _readParts(json['parts'], (json['text'] as String?)?.length ?? 0),
   );
-
-  static Uint8List? _readThumbnail(Object? value) {
-    if (value is! String || value.isEmpty || value.length > 200000) return null;
-    try {
-      return base64Decode(value);
-    } on FormatException {
-      return null;
-    }
-  }
 
   static List<DocumentPart> _readParts(Object? value, int textLength) {
     if (value is! List) return const [];

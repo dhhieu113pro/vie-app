@@ -11,7 +11,6 @@ import 'package:vie_app/widgets/audio_export_dialog.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/document_favorite_button.dart';
-import 'package:vie_app/widgets/document_thumbnail.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/section_status.dart';
@@ -403,15 +402,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           const VieLogo(),
           const SizedBox(width: 8),
-          if (widget.document?.call() case final book?) ...[
-            DocumentThumbnail(
-              bytes: book.thumbnail,
-              format: book.format,
-              width: 29,
-              height: 39,
-            ),
-            const SizedBox(width: 6),
-          ],
           Expanded(
             child: Text(
               _editing

@@ -8,7 +8,6 @@ import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/document_favorite_button.dart';
-import 'package:vie_app/widgets/document_thumbnail.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
 
 /// Stitch audiobook library backed by the user's persisted documents.
@@ -289,7 +288,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             delegate: children,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 250,
-              mainAxisExtent: 160 + MediaQuery.textScalerOf(context).scale(72),
+              mainAxisExtent: 144 + MediaQuery.textScalerOf(context).scale(72),
               crossAxisSpacing: 8,
             ),
           )
@@ -301,12 +300,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final play = widget.onPlayDocument;
     final open = widget.onOpenDocument;
     final title = book.title.isEmpty ? s.untitledDocument : book.title;
-    final artwork = DocumentThumbnail(
-      bytes: book.thumbnail,
-      format: book.format,
-      width: _grid ? 47 : 33,
-      height: _grid ? 58 : 43,
-    );
+    final (icon, format) = switch (book.format.toLowerCase()) {
+      'pdf' => (Icons.picture_as_pdf_outlined, 'PDF'),
+      'txt' => (Icons.text_snippet_outlined, 'TXT'),
+      'epub' => (Icons.menu_book_outlined, 'EPUB'),
+      _ => (Icons.description_outlined, null),
+    };
+    final glyph = Icon(icon, size: _grid ? 20 : 24);
+    final formatIcon = format == null
+        ? glyph
+        : Tooltip(message: format, child: glyph);
     Future<void> toggleFavorite() async {
       try {
         await widget.store.toggleFavorite(book.id);
@@ -404,7 +407,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         children: [
           ListTile(
             contentPadding: const EdgeInsets.only(left: 4),
-            leading: artwork,
+            leading: formatIcon,
             title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: open == null ? null : () => open(book),
             subtitle: Column(
@@ -438,7 +441,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [artwork, favorite],
+                children: [formatIcon, favorite],
               ),
               const SizedBox(height: 6),
               Text(

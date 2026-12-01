@@ -46,7 +46,7 @@ void main() {
     expect(find.text('Chess Game-v4'), findsNothing);
   });
 
-  testWidgets('document placeholders show format icons in both library layouts', (
+  testWidgets('document format icons appear in both library layouts', (
     tester,
   ) async {
     final store = await _storeWith([
@@ -59,7 +59,6 @@ void main() {
     );
 
     void expectFormats() {
-      expect(find.byKey(const Key('document-thumbnail-placeholder')), findsNWidgets(3));
       expect(find.byTooltip('PDF'), findsOneWidget);
       expect(find.byTooltip('TXT'), findsOneWidget);
       expect(find.byTooltip('EPUB'), findsOneWidget);

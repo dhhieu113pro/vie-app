@@ -7,8 +7,6 @@ import 'package:html/parser.dart' as html;
 import 'package:vie_app/data/library.dart';
 import 'package:xml/xml.dart';
 
-import 'document_thumbnail.dart';
-
 Future<LibraryBook?> pickLibraryDocument() async {
   final files = await FilePicker.pickFiles(
     type: FileType.custom,
@@ -18,13 +16,11 @@ Future<LibraryBook?> pickLibraryDocument() async {
   final path = file?.path;
   if (file == null || path == null) return null;
   final bytes = await file.readAsBytes();
-  final book = buildBook(
+  return buildBook(
     filename: path.split(RegExp(r'[\\/]')).last,
     bytes: bytes,
     sourcePath: path,
   );
-  final thumbnail = await readDocumentThumbnail(book.format, path, bytes: bytes);
-  return thumbnail == null ? book : book.copyWith(thumbnail: thumbnail);
 }
 
 typedef _ImportedText = ({String text, List<DocumentPart> parts});

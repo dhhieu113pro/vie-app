@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +9,6 @@ import 'package:vie_app/screens/player_screen.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/theme/app_theme.dart';
-import 'package:vie_app/widgets/document_thumbnail.dart';
 
 import 'support/fakes.dart';
 
@@ -25,8 +23,7 @@ void main() {
         id: 'b1',
         title: 'Sách nhập vào',
         author: '',
-        format: 'epub',
-        thumbnail: File('assets/brand/vie-logo.png').readAsBytesSync(),
+        format: 'txt',
         sourcePath: '/data/b1.txt',
         text: 'Nội dung của sách này.',
         addedAt: DateTime(2026),
@@ -55,7 +52,6 @@ void main() {
     final date = find.text('2 giờ trước');
     expect(date, findsOneWidget);
     final card = find.byKey(const Key('library-card-b1'));
-    expect(find.descendant(of: card, matching: find.byType(DocumentThumbnail)), findsOneWidget);
     await tester.tap(find.byKey(const Key('library-heart-b1')));
     await tester.pumpAndSettle();
     expect(store.books.single.favorite, isTrue);
@@ -69,8 +65,6 @@ void main() {
     final editor = find.byKey(const Key('reader-editor'));
     expect(editor, findsNothing);
     expect(find.byType(PlayerScreen), findsOneWidget);
-    expect(find.byType(DocumentThumbnail), findsOneWidget);
-    expect(find.byKey(const Key('document-thumbnail-placeholder')), findsNothing);
     final heart = find.byKey(const Key('player-heart'));
     expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite)), findsOneWidget);
     await tester.tap(heart);
@@ -155,7 +149,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('library-card-pages')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('document-thumbnail-placeholder')), findsOneWidget);
         expect(find.text(firstPage), findsOneWidget);
         expect(find.text(secondPage), findsNothing);
 
