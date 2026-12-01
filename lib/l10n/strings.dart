@@ -26,6 +26,14 @@ class AppStrings {
   String get onlineList => _t('onlineList');
   String get addDocument => _t('addDocument');
   String get newDocument => _t('newDocument');
+  String get documentChapters => _vi ? 'Chương' : 'Chapters';
+  String get documentPages => _vi ? 'Trang' : 'Pages';
+  String get fullDocument => _vi ? 'Toàn bộ tài liệu' : 'Full document';
+  String documentPartNumber(int number, {required bool isPdf}) {
+    final label = isPdf ? (_vi ? 'Trang' : 'Page') : (_vi ? 'Chương' : 'Chapter');
+    return '$label $number';
+  }
+
   String numberedDocumentTitle(int number) =>
       '${_t('numberedDocument')} $number';
 

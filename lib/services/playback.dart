@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/data/library.dart';
 
 import 'playback_buffer.dart';
 import 'voice_profiles.dart';
@@ -310,6 +311,8 @@ class PlaybackController extends ChangeNotifier {
   String title = '';
   /// The document exactly as typed, so the reader can open it for editing.
   String text = '';
+  DocumentPart? _documentPart;
+  DocumentPart? get documentPart => _documentPart;
   double speed = 1.0;
   int _paragraphPauseSeconds = defaultParagraphPauseSeconds;
   int get paragraphPauseSeconds => _paragraphPauseSeconds;
@@ -418,11 +421,12 @@ class PlaybackController extends ChangeNotifier {
           ? _sections[_activeIndex]
           : null;
 
-  void setDocument(String title, String text) {
+  void setDocument(String title, String text, {DocumentPart? part}) {
     unawaited(_cancelPlayback());
     this.title = title;
     this.text = text;
-    _sections = splitDocument(text);
+    _documentPart = part;
+    _sections = _splitCurrentDocument();
     _documentSectionCount = _sections.length;
     _activeIndex = _sections.isEmpty ? -1 : 0;
     _isPlaying = false;
@@ -433,15 +437,57 @@ class PlaybackController extends ChangeNotifier {
     unawaited(_restoreGeneratedSections());
   }
 
+  List<SectionState> _splitCurrentDocument() {
+    final part = _documentPart;
+    return splitDocument(
+      part == null ? text : text.substring(part.start, part.end),
+    );
+  }
+
+  static final _paragraphBreak = RegExp(r'\n(?:[^\S\n]*\n)+');
+  static final _punctuationSpace = RegExp(r'[^\S\n]+(?=[,.!?…;:])');
+  static final _sentenceEnd = RegExp(r'''([.!?…]+)(["'”’»\)\]]*)\s+''');
+  static final _titleBeforeName = RegExp(
+    r'\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Gen|Col|Capt|Lt)$',
+    caseSensitive: false,
+  );
+  static final _initial = RegExp(r'\b[A-HJ-Z]$');
+  static final _lowercase = RegExp(r'\p{Ll}', unicode: true);
+  static final _abbreviation = RegExp(
+    r'\b(?:e\.g|i\.e|etc|Esq)$',
+    caseSensitive: false,
+  );
+
+  static Iterable<String> _sentences(String line) sync* {
+    final text = line.replaceAll(_punctuationSpace, '').trim();
+    var start = 0;
+    for (final match in _sentenceEnd.allMatches(text)) {
+      final suffix = match[2]!;
+      final before = text.substring(start, match.start);
+      final lowerFollows = _lowercase.matchAsPrefix(text, match.end) != null;
+      if (suffix.isEmpty &&
+          match[1] == '.' &&
+          (_titleBeforeName.hasMatch(before) ||
+              _initial.hasMatch(before) ||
+              lowerFollows && _abbreviation.hasMatch(before))) {
+        continue;
+      }
+      // A quoted question followed by a dialogue tag is one sentence.
+      if (suffix.isNotEmpty && lowerFollows) continue;
+      yield text.substring(start, match.end).trimRight();
+      start = match.end;
+    }
+    if (start < text.length) yield text.substring(start);
+  }
+
   static List<SectionState> splitDocument(String text) {
     final normalized = text.replaceAll(RegExp(r'\r\n?'), '\n');
-    final paragraphs = normalized.trim().split(RegExp(r'\n(?:[^\S\n]*\n)+'));
+    final paragraphs = normalized.trim().split(_paragraphBreak);
     return [
       for (final (paragraph, content) in paragraphs.indexed)
         for (final (line, sentence) in content
-            .split(RegExp(r'\n|(?<=[.!?…])\s+'))
-            .map((part) => part.trim())
-            .where((part) => part.isNotEmpty)
+            .split('\n')
+            .expand(_sentences)
             .indexed)
           SectionState(text: sentence, paragraph: paragraph + 1, line: line + 1),
     ];
@@ -463,7 +509,9 @@ class PlaybackController extends ChangeNotifier {
   }
 
   DocumentAudioState? activeDocumentAudio(String title, String text) {
-    if (this.title != title || this.text != text) return null;
+    if (_documentPart != null || this.title != title || this.text != text) {
+      return null;
+    }
     final sections = _sections.take(_documentSectionCount);
     final state = documentAudioProgress.state;
     if (state == DocumentAudioState.ready) {
@@ -492,7 +540,8 @@ class PlaybackController extends ChangeNotifier {
     _isClearingAudio = true;
     try {
       final stopped = _cancelPlayback();
-      _sections = splitDocument(text);
+      _sections = _splitCurrentDocument();
+      _documentSectionCount = _sections.length;
       _activeIndex = _sections.isEmpty ? -1 : 0;
       _position = Duration.zero;
       _duration = Duration.zero;
@@ -723,6 +772,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _cancelPlayback() async {
     _playRequest++;
     final hadPlayback = playbackTitle != null;
+    if (_documentPart != null && _isPreparing) _audioCacheRevision++;
     _sectionStarts = const [];
     _standaloneTitle = null;
     _requestedStartIndex = null;
@@ -901,6 +951,7 @@ class PlaybackController extends ChangeNotifier {
     } finally {
       if (request == _playRequest) {
         _isPreparing = false;
+        if (_documentPart != null) _audioCacheRevision++;
         if (_sectionStarts.isEmpty ||
             _requestedStartIndex != null && _isPlaying) {
           _requestedStartIndex = null;
