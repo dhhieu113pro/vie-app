@@ -77,95 +77,114 @@ void main() {
     expect(store.books.single.updatedAt.isAfter(book.updatedAt), isTrue);
     expect(date, findsNothing);
   });
-  testWidgets('PDF playback advances through pages and keeps the full book editable', (
-    tester,
-  ) async {
-    final store = LibraryStore(FakeLibraryStorage());
-    const firstPage = 'The first page.';
-    const secondPage = 'The second page.';
-    final book = await store.add(LibraryBook(
-      id: 'pages',
-      title: 'A PDF',
-      author: '',
-      format: 'pdf',
-      sourcePath: '',
-      text: '$firstPage\n\n$secondPage',
-      addedAt: DateTime(2026),
-      parts: [
-        (start: 0, end: firstPage.length, number: 1, title: ''),
-        (start: firstPage.length + 2, end: firstPage.length + 2 + secondPage.length,
-         number: 2, title: ''),
-      ],
-    ));
-    final synthesis = FakeSynthesisClient();
-    final audio = FakeAudioSink();
-    final playback = PlaybackController(
-      synthesis: synthesis,
-      audio: audio,
-      history: FakeHistoryStore(),
-      actions: FakeAudioActions(),
+  for (final format in ['pdf', 'epub']) {
+    testWidgets(
+      '$format advances through parts and keeps the full book editable',
+      (tester) async {
+        final isPdf = format == 'pdf';
+        final part = isPdf ? 'Page' : 'Chapter';
+        final store = LibraryStore(FakeLibraryStorage());
+        const firstPage = 'The first page.';
+        const secondPage = 'The second page.';
+        final book = await store.add(
+          LibraryBook(
+            id: 'pages',
+            title: 'An imported document',
+            author: '',
+            format: format,
+            sourcePath: '',
+            text: '$firstPage\n\n$secondPage',
+            addedAt: DateTime(2026),
+            parts: [
+              (
+                start: 0,
+                end: firstPage.length,
+                number: 1,
+                title: isPdf ? '' : 'Chapter 1',
+              ),
+              (
+                start: firstPage.length + 2,
+                end: firstPage.length + 2 + secondPage.length,
+                number: 2,
+                title: isPdf ? '' : 'Chapter 2',
+              ),
+            ],
+          ),
+        );
+        final synthesis = FakeSynthesisClient();
+        final audio = FakeAudioSink();
+        final playback = PlaybackController(
+          synthesis: synthesis,
+          audio: audio,
+          history: FakeHistoryStore(),
+          actions: FakeAudioActions(),
+        );
+        addTearDown(playback.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AppShell(
+              localeController: LocaleController(const Locale('en')),
+              themeModeController: ThemeModeController(ThemeMode.light),
+              libraryStore: store,
+              playback: playback,
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('On Device'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('library-card-pages')));
+        await tester.pumpAndSettle();
+        expect(find.text(firstPage), findsOneWidget);
+        expect(find.text(secondPage), findsNothing);
+
+        final nextPart = find.byKey(const Key('player-next-part'));
+        expect(find.text('Next ${part.toLowerCase()}'), findsOneWidget);
+        await tester.tap(nextPart);
+        await tester.pumpAndSettle();
+        expect(find.text(secondPage), findsOneWidget);
+        expect(synthesis.calls, isEmpty);
+        await tester.tap(find.byTooltip('${part}s'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('$part 1'));
+        await tester.pumpAndSettle();
+
+        final toggle = find.byKey(const Key('player-toggle'));
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(synthesis.calls, [firstPage]);
+
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        audio.emitCompleted();
+        await tester.pumpAndSettle();
+        expect(playback.documentPart?.number, 1);
+        expect(synthesis.calls, [firstPage]);
+
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        audio.emitCompleted();
+        await tester.pumpAndSettle();
+        expect(playback.isPlaying, isTrue);
+        expect(find.text(secondPage), findsOneWidget);
+        expect(find.text('$part 2'), findsOneWidget);
+        expect(synthesis.calls, [firstPage, secondPage]);
+
+        audio.emitCompleted();
+        await tester.pumpAndSettle();
+        expect(playback.isPlaying, isFalse);
+        expect(playback.documentPart?.number, 2);
+        expect(tester.widget<TextButton>(nextPart).onPressed, isNull);
+        expect(synthesis.calls, [firstPage, secondPage]);
+        expect(playback.text, book.text);
+
+        await tester.tap(find.byKey(const Key('player-edit')));
+        await tester.pumpAndSettle();
+        final editor = find.byKey(const Key('reader-editor'));
+        expect(tester.widget<TextField>(editor).controller!.text, book.text);
+      },
     );
-    addTearDown(playback.dispose);
-    await tester.pumpWidget(MaterialApp(
-      home: AppShell(
-        localeController: LocaleController(const Locale('en')),
-        themeModeController: ThemeModeController(ThemeMode.light),
-        libraryStore: store,
-        playback: playback,
-      ),
-    ));
-
-    await tester.tap(find.text('On Device'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('library-card-pages')));
-    await tester.pumpAndSettle();
-    expect(find.text(firstPage), findsOneWidget);
-    expect(find.text(secondPage), findsNothing);
-
-    await tester.tap(find.byTooltip('Pages'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Page 2'));
-    await tester.pumpAndSettle();
-    expect(find.text(secondPage), findsOneWidget);
-    expect(synthesis.calls, isEmpty);
-    await tester.tap(find.byTooltip('Pages'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Page 1'));
-    await tester.pumpAndSettle();
-
-    final toggle = find.byKey(const Key('player-toggle'));
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(synthesis.calls, [firstPage]);
-
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    audio.emitCompleted();
-    await tester.pumpAndSettle();
-    expect(playback.documentPart?.number, 1);
-    expect(synthesis.calls, [firstPage]);
-
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    audio.emitCompleted();
-    await tester.pumpAndSettle();
-    expect(playback.isPlaying, isTrue);
-    expect(find.text(secondPage), findsOneWidget);
-    expect(find.text('Page 2'), findsOneWidget);
-    expect(synthesis.calls, [firstPage, secondPage]);
-
-    audio.emitCompleted();
-    await tester.pumpAndSettle();
-    expect(playback.isPlaying, isFalse);
-    expect(playback.documentPart?.number, 2);
-    expect(synthesis.calls, [firstPage, secondPage]);
-    expect(playback.text, book.text);
-
-    await tester.tap(find.byKey(const Key('player-edit')));
-    await tester.pumpAndSettle();
-    final editor = find.byKey(const Key('reader-editor'));
-    expect(tester.widget<TextField>(editor).controller!.text, book.text);
-  });
+  }
 
   testWidgets('player shows and exports cached audio without starting playback', (
     tester,

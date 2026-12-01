@@ -53,37 +53,42 @@ class PlayerScreen extends StatelessWidget {
     AppStrings s,
     ThemeData theme,
     AppPalette p,
-  ) => Scaffold(
-    backgroundColor: theme.scaffoldBackgroundColor,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(context, s, p),
-            if (document?.call() case final book?
-                when playback != null && book.parts.length > 1)
-              _partPicker(context, s, book),
-            const SizedBox(height: 10),
-            Expanded(
-              child: _SectionList(
-                playback: playback,
-                activeIndex: playback?.activeIndex ?? -1,
-                strings: s,
+  ) {
+    final book = document?.call();
+    final hasParts = playback != null && book != null && book.parts.length > 1;
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context, s, p),
+              if (hasParts) _partPicker(context, s, book),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _SectionList(
+                  key: ValueKey(playback?.documentPart),
+                  playback: playback,
+                  activeIndex: playback?.activeIndex ?? -1,
+                  strings: s,
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            _playbackOptions(s),
-            const SizedBox(height: 8),
-            PlaybackProgress(playback: playback, strings: s),
-            const SizedBox(height: 6),
-            _controls(s, p),
-          ],
+              const Divider(height: 1),
+              _playbackOptions(s),
+              const SizedBox(height: 8),
+              PlaybackProgress(playback: playback, strings: s),
+              const SizedBox(height: 6),
+              _controls(s, p),
+              if (hasParts && playback?.documentPart != null)
+                _nextPartButton(context, s, book),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _header(BuildContext context, AppStrings s, AppPalette p) => Row(
     children: [
@@ -176,27 +181,11 @@ class PlayerScreen extends StatelessWidget {
         tooltip: isPdf ? s.documentPages : s.documentChapters,
         initialValue: selected == null ? 0 : book.parts.indexOf(selected) + 1,
         enabled: !player.isSwitchingEngine && !player.isExporting,
-        onSelected: (choice) async {
-          final part = choice == 0 ? null : book.parts[choice - 1];
-          if (part == player.documentPart) return;
-          final play = player.isPlaying;
-          if (player.playbackTitle != null) {
-            await player.stop();
-            if (!context.mounted ||
-                player.title != book.title ||
-                player.text != book.text ||
-                player.documentPart != selected) {
-              return;
-            }
-          }
-          player.setDocument(
-            book.title,
-            book.text,
-            part: part,
-            pdfPages: isPdf ? book.parts : const [],
-          );
-          if (play) await player.playDocument();
-        },
+        onSelected: (choice) => _selectPart(
+          context,
+          book,
+          choice == 0 ? null : book.parts[choice - 1],
+        ),
         itemBuilder: (_) => [
           PopupMenuItem(value: 0, child: Text(s.fullDocument)),
           for (final (index, part) in book.parts.indexed)
@@ -220,6 +209,53 @@ class PlayerScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _nextPartButton(BuildContext context, AppStrings s, LibraryBook book) {
+    final player = playback!;
+    final next = player.nextDocumentPart;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: TextButton.icon(
+        key: const Key('player-next-part'),
+        onPressed:
+            next == null || player.isSwitchingEngine || player.isExporting
+            ? null
+            : () => _selectPart(context, book, next),
+        label: Text(
+          book.format == 'pdf' ? s.nextDocumentPage : s.nextDocumentChapter,
+        ),
+        icon: const Icon(Icons.arrow_forward),
+        iconAlignment: IconAlignment.end,
+      ),
+    );
+  }
+
+  Future<void> _selectPart(
+    BuildContext context,
+    LibraryBook book,
+    DocumentPart? part,
+  ) async {
+    final player = playback!;
+    final selected = player.documentPart;
+    if (part == selected) return;
+    final play = player.isPlaying;
+    if (player.playbackTitle != null) {
+      await player.stop();
+      if (!context.mounted ||
+          player.title != book.title ||
+          player.text != book.text ||
+          player.documentPart != selected) {
+        return;
+      }
+    }
+    player.setDocument(
+      book.title,
+      book.text,
+      part: part,
+      documentParts: book.parts,
+    );
+    if (play) await player.playDocument();
   }
 
   Widget _playbackOptions(AppStrings s) => Row(
@@ -326,6 +362,7 @@ class PlayerScreen extends StatelessWidget {
 /// Renders the document's sections and keeps the spoken one in view.
 class _SectionList extends StatefulWidget {
   const _SectionList({
+    super.key,
     required this.playback,
     required this.activeIndex,
     required this.strings,

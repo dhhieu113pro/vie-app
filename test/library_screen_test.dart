@@ -18,12 +18,13 @@ Widget _wrap(LibraryScreen screen) => MaterialApp(
       home: Scaffold(body: screen),
     );
 
-LibraryBook _book(String id, String title) => LibraryBook(
+LibraryBook _book(String id, String title, {String format = 'txt'}) =>
+    LibraryBook(
       id: id,
       title: title,
       author: 'Tác giả $id',
-      format: 'txt',
-      sourcePath: '/data/$id.txt',
+      format: format,
+      sourcePath: '/data/$id.${format.toLowerCase()}',
       text: 'Nội dung $id',
       addedAt: DateTime(2026),
     );
@@ -43,6 +44,33 @@ void main() {
     await tester.pumpWidget(_wrap(LibraryScreen(locale: const Locale('vi'), store: store)));
     expect(find.text('Sách của tôi'), findsOneWidget);
     expect(find.text('Chess Game-v4'), findsNothing);
+  });
+
+  testWidgets('document format icons appear in both library layouts', (
+    tester,
+  ) async {
+    final store = await _storeWith([
+      _book('pdf', 'Report', format: 'PDF'),
+      _book('txt', 'Notes'),
+      _book('epub', 'Novel', format: 'epub'),
+    ]);
+    await tester.pumpWidget(
+      _wrap(LibraryScreen(locale: const Locale('en'), store: store)),
+    );
+
+    void expectFormats() {
+      expect(find.byTooltip('PDF'), findsOneWidget);
+      expect(find.byTooltip('TXT'), findsOneWidget);
+      expect(find.byTooltip('EPUB'), findsOneWidget);
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.text_snippet_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
+    }
+
+    expectFormats();
+    await tester.tap(find.byKey(const Key('library-layout')));
+    await tester.pumpAndSettle();
+    expectFormats();
   });
 
   testWidgets('search waits for the final keystroke and clears immediately', (

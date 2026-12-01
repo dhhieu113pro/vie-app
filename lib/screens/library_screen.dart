@@ -295,6 +295,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final play = widget.onPlayDocument;
     final open = widget.onOpenDocument;
     final title = book.title.isEmpty ? s.untitledDocument : book.title;
+    final (icon, format) = switch (book.format.toLowerCase()) {
+      'pdf' => (Icons.picture_as_pdf_outlined, 'PDF'),
+      'txt' => (Icons.text_snippet_outlined, 'TXT'),
+      'epub' => (Icons.menu_book_outlined, 'EPUB'),
+      _ => (Icons.description_outlined, null),
+    };
+    final glyph = Icon(icon, size: _grid ? 20 : 24);
+    final formatIcon = format == null
+        ? glyph
+        : Tooltip(message: format, child: glyph);
     final position = playback?.position;
     final duration = playback?.duration;
     final progress =
@@ -378,7 +388,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         children: [
           ListTile(
             contentPadding: const EdgeInsets.only(left: 4),
-            leading: const Icon(Icons.description_outlined),
+            leading: formatIcon,
             title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: open == null ? null : () => open(book),
             subtitle: Column(
@@ -410,7 +420,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.description_outlined, size: 20),
+              formatIcon,
               const SizedBox(height: 6),
               Text(
                 title,
