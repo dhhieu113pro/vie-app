@@ -610,7 +610,7 @@ const Map<String, String> _enStrings = {
   'notificationAllow': 'Allow notifications',
   'openNotificationSettings': 'Open notification settings',
   'storagePermissionDescription': 'Vie uses private app storage. When you import a document, Vie gets access to the file you select.',
-  'setupTitle': 'Welcome & setup',
+  'setupTitle': 'Welcome',
   'setupSubtitle': 'Replay first-run voice download',
 };
 
@@ -902,6 +902,6 @@ const Map<String, String> _viStrings = {
   'notificationAllow': 'Cho phép thông báo',
   'openNotificationSettings': 'Mở cài đặt thông báo',
   'storagePermissionDescription': 'Vie sử dụng bộ nhớ riêng. Khi bạn nhập tài liệu, Vie được cấp quyền truy cập tệp bạn chọn.',
-  'setupTitle': 'Chào mừng & thiết lập',
+  'setupTitle': 'Chào mừng',
   'setupSubtitle': 'Xem lại phần tải giọng lúc đầu',
 };
