@@ -280,6 +280,29 @@ class LibraryStore extends ChangeNotifier {
   Future<void> remove(String id) =>
       _update(() => _books.where((book) => book.id != id).toList());
 
+  Future<void> restoreThumbnails(
+    Future<Uint8List?> Function(String format, String path) read,
+  ) async {
+    await load();
+    final restored = <String, ({String path, Uint8List bytes})>{};
+    for (final book in books) {
+      if (book.thumbnail != null || book.sourcePath.isEmpty) continue;
+      final format = book.format.toLowerCase();
+      if (format != 'pdf' && format != 'epub') continue;
+      final bytes = await read(format, book.sourcePath);
+      if (bytes != null) restored[book.id] = (path: book.sourcePath, bytes: bytes);
+    }
+    if (restored.isEmpty) return;
+    await _update(() => [
+      for (final book in books)
+        if (restored[book.id] case final thumbnail?
+            when book.thumbnail == null && thumbnail.path == book.sourcePath)
+          book.copyWith(thumbnail: thumbnail.bytes)
+        else
+          book,
+    ]);
+  }
+
   Future<void> toggleFavorite(String id) =>
       edit(id, (book) => book.copyWith(favorite: !book.favorite));
 

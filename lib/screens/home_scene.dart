@@ -116,7 +116,17 @@ class _HomeSceneState extends State<HomeScene> {
                             key: Key('reader-engine-${choice.name}'),
                             value: choice,
                             checked: choice == engine,
-                            child: Text(s.engineWithLanguage(choice)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(s.engineWithLanguage(choice)),
+                                if (choice == ReaderEngine.supertonic)
+                                  Text(
+                                    s.engineUsage(choice),
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
                           ),
                       ],
                       child: ListTile(

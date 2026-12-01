@@ -158,6 +158,10 @@ class _AppShellState extends State<AppShell> {
       builder: (_) => Scaffold(
         body: ReaderScreen(
           locale: locale,
+          document: book == null ? null : () => _libraryStore.books
+              .where((current) => current.id == book.id).firstOrNull,
+          documentChanges: book == null ? null : _libraryStore,
+          onToggleFavorite: _toggleDocumentFavorite,
           onOpenPlayer: _openPlayer,
           onOpenVoices: _openVoices,
           onChooseExample: _prepareExample,
@@ -423,6 +427,18 @@ class _AppShellState extends State<AppShell> {
             ?.date;
   }
 
+  Future<void> _toggleDocumentFavorite(LibraryBook book) async {
+    try {
+      await _libraryStore.toggleFavorite(book.id);
+    } catch (_) {
+      if (!mounted) return;
+      final s = AppStrings(widget.localeController.value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.documentSaveFailed)),
+      );
+    }
+  }
+
   Future<void> _openPlayer({LibraryBook? book}) async {
     final navigator = Navigator.of(context);
     await navigator.push<void>(
@@ -430,6 +446,8 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => PlayerScreen(
           locale: widget.localeController.value,
           onMinimize: () => navigator.pop(),
+          documentChanges: _libraryStore,
+          onToggleFavorite: _toggleDocumentFavorite,
           onEdit: () async {
             final player = widget.playback;
             if (player == null || !mounted) return;

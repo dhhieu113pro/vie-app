@@ -9,6 +9,8 @@ import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/audio_export_dialog.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/document_favorite_button.dart';
+import 'package:vie_app/widgets/document_thumbnail.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
@@ -25,6 +27,8 @@ class PlayerScreen extends StatelessWidget {
     this.playback,
     this.documentUpdatedAt,
     this.document,
+    this.documentChanges,
+    this.onToggleFavorite,
   });
 
   final Locale locale;
@@ -34,6 +38,8 @@ class PlayerScreen extends StatelessWidget {
   final PlaybackController? playback;
   final DateTime? Function()? documentUpdatedAt;
   final LibraryBook? Function()? document;
+  final Listenable? documentChanges;
+  final ValueChanged<LibraryBook>? onToggleFavorite;
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +47,9 @@ class PlayerScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final p = AppPalette.of(context);
     final playback = this.playback;
-    if (playback == null) return _scaffold(context, s, theme, p);
+    if (playback == null && documentChanges == null) return _scaffold(context, s, theme, p);
     return ListenableBuilder(
-      listenable: playback,
+      listenable: Listenable.merge([playback, documentChanges]),
       builder: (context, _) => _scaffold(context, s, theme, p),
     );
   }
@@ -64,7 +70,7 @@ class PlayerScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _header(context, s, p),
+              _header(context, s, p, book),
               const SizedBox(height: 10),
               Expanded(
                 child: _SectionList(
@@ -88,7 +94,12 @@ class PlayerScreen extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context, AppStrings s, AppPalette p) => Row(
+  Widget _header(
+    BuildContext context,
+    AppStrings s,
+    AppPalette p,
+    LibraryBook? book,
+  ) => Row(
     children: [
       SizedBox(
         width: 32,
@@ -104,6 +115,10 @@ class PlayerScreen extends StatelessWidget {
       const SizedBox(width: 6),
       const VieLogo(),
       const SizedBox(width: 8),
+      if (book?.thumbnail case final bytes?) ...[
+        DocumentThumbnail(bytes: bytes, width: 29, height: 39),
+        const SizedBox(width: 6),
+      ],
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,6 +146,13 @@ class PlayerScreen extends StatelessWidget {
           ],
         ),
       ),
+      if (book != null && onToggleFavorite != null)
+        DocumentFavoriteButton(
+          key: const Key('player-heart'),
+          favorite: book.favorite,
+          strings: s,
+          onPressed: () => onToggleFavorite!(book),
+        ),
       if (onEdit != null && playback?.hasDocumentForPlayer == true)
         IconButton(
           key: const Key('player-edit'),

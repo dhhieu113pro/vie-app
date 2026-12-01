@@ -108,6 +108,8 @@ class AppStrings {
   String get filterAll => _t('filterAll');
   String get filterReading => _t('filterReading');
   String get filterFavorites => _t('filterFavorites');
+  String get addFavorite => _vi ? 'Thêm vào yêu thích' : 'Add to favorites';
+  String get removeFavorite => _vi ? 'Bỏ yêu thích' : 'Remove from favorites';
   String get filterCompleted => _t('filterCompleted');
   String get filterOffline => _t('filterOffline');
   String get quickPaste => _t('quickPaste');
@@ -188,6 +190,16 @@ class AppStrings {
     };
     return '$language · ${engine.label}';
   }
+
+  String engineUsage(ReaderEngine engine) => switch (engine) {
+    ReaderEngine.vieneu || ReaderEngine.nano =>
+      _vi ? 'Phù hợp cho tiếng Việt' : 'Recommended for Vietnamese',
+    ReaderEngine.kokoro =>
+      _vi ? 'Phù hợp cho tiếng Anh' : 'Recommended for English',
+    ReaderEngine.supertonic =>
+      _vi ? 'Tốt nhất cho tiếng Anh, có hỗ trợ tiếng Việt' :
+        'Best for English. Also reads Vietnamese.',
+  };
 
   String get readerEnginePicker => _t('readerEnginePicker');
   String get switchingEngine => _t('switchingEngine');

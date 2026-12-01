@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:vie_app/screens/player_screen.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/theme/app_theme.dart';
+import 'package:vie_app/widgets/document_thumbnail.dart';
 
 import 'support/fakes.dart';
 
@@ -23,7 +25,8 @@ void main() {
         id: 'b1',
         title: 'Sách nhập vào',
         author: '',
-        format: 'txt',
+        format: 'epub',
+        thumbnail: File('assets/brand/vie-logo.png').readAsBytesSync(),
         sourcePath: '/data/b1.txt',
         text: 'Nội dung của sách này.',
         addedAt: DateTime(2026),
@@ -51,13 +54,28 @@ void main() {
     await tester.pumpAndSettle();
     final date = find.text('2 giờ trước');
     expect(date, findsOneWidget);
-    await tester.tap(find.byKey(const Key('library-card-b1')));
+    final card = find.byKey(const Key('library-card-b1'));
+    expect(find.descendant(of: card, matching: find.byType(DocumentThumbnail)), findsOneWidget);
+    await tester.tap(find.byKey(const Key('library-heart-b1')));
+    await tester.pumpAndSettle();
+    expect(store.books.single.favorite, isTrue);
+    await tester.tap(find.byKey(const Key('library-favorites-filter')));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    await tester.tap(card);
     await tester.pumpAndSettle();
 
     expect(date, findsOneWidget);
     final editor = find.byKey(const Key('reader-editor'));
     expect(editor, findsNothing);
     expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(find.byType(DocumentThumbnail), findsOneWidget);
+    final heart = find.byKey(const Key('player-heart'));
+    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite)), findsOneWidget);
+    await tester.tap(heart);
+    await tester.pumpAndSettle();
+    expect(store.books.single.favorite, isFalse);
+    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite_border)), findsOneWidget);
     expect(playback.isPlaying, isFalse);
     expect(find.text(book.title), findsOneWidget);
     expect(find.text(book.text), findsOneWidget);

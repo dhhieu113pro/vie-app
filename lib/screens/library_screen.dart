@@ -7,6 +7,8 @@ import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/document_favorite_button.dart';
+import 'package:vie_app/widgets/document_thumbnail.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
 
 /// Stitch audiobook library backed by the user's persisted documents.
@@ -112,7 +114,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
           FilterChip(
             key: const Key('library-favorites-filter'),
-            avatar: const Icon(Icons.star_border, size: 18),
+            showCheckmark: false,
+            avatar: Icon(
+              _favoritesOnly ? Icons.favorite : Icons.favorite_border,
+              size: 18,
+            ),
             label: Text(strings.filterFavorites),
             selected: _favoritesOnly,
             onSelected: (value) => setState(() => _favoritesOnly = value),
@@ -283,7 +289,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             delegate: children,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 250,
-              mainAxisExtent: 128 + MediaQuery.textScalerOf(context).scale(72),
+              mainAxisExtent: 160 + MediaQuery.textScalerOf(context).scale(72),
               crossAxisSpacing: 8,
             ),
           )
@@ -305,6 +311,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final formatIcon = format == null
         ? glyph
         : Tooltip(message: format, child: glyph);
+    final artwork = switch (book.thumbnail) {
+      final bytes? => DocumentThumbnail(
+        bytes: bytes,
+        width: _grid ? 47 : 33,
+        height: _grid ? 58 : 43,
+        fallback: formatIcon,
+      ),
+      null => formatIcon,
+    };
+    Future<void> toggleFavorite() async {
+      try {
+        await widget.store.toggleFavorite(book.id);
+      } catch (_) {
+        if (mounted) setState(() => _message = s.documentSaveFailed);
+      }
+    }
+    final favorite = DocumentFavoriteButton(
+      key: Key('library-heart-${book.id}'),
+      favorite: book.favorite,
+      strings: s,
+      onPressed: toggleFavorite,
+    );
     final position = playback?.position;
     final duration = playback?.duration;
     final progress =
@@ -339,6 +367,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (!_grid) favorite,
         if (play != null)
           IconButton(
             key: Key('library-play-${book.id}'),
@@ -352,12 +381,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
         PopupMenuButton<bool>(
           key: Key('library-actions-${book.id}'),
           onSelected: (favorite) async {
+            if (favorite) {
+              await toggleFavorite();
+              return;
+            }
             try {
-              if (favorite) {
-                await widget.store.toggleFavorite(book.id);
-              } else {
-                await widget.store.remove(book.id);
-              }
+              await widget.store.remove(book.id);
             } catch (_) {
               if (mounted) setState(() => _message = s.documentSaveFailed);
             }
@@ -368,7 +397,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               value: true,
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(book.favorite ? Icons.star : Icons.star_border),
+                leading: Icon(book.favorite ? Icons.favorite : Icons.favorite_border),
                 title: Text(s.filterFavorites),
               ),
             ),
@@ -388,7 +417,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         children: [
           ListTile(
             contentPadding: const EdgeInsets.only(left: 4),
-            leading: formatIcon,
+            leading: artwork,
             title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: open == null ? null : () => open(book),
             subtitle: Column(
@@ -420,7 +449,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              formatIcon,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [artwork, favorite],
+              ),
               const SizedBox(height: 6),
               Text(
                 title,

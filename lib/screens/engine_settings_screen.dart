@@ -225,7 +225,11 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
       selected: active,
       leading: const Icon(Icons.memory),
       title: Text(engine.label),
-      subtitle: Text(status),
+      subtitle: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text(s.engineUsage(engine)), Text(status)],
+      ),
       onTap:
           _busy ||
               changing ||

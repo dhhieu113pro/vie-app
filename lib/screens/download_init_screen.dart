@@ -161,6 +161,8 @@ class _DownloadInitScreenState extends State<DownloadInitScreen> {
                         pack?.label ?? strings.downloadModel,
                         style: textTheme.headlineMedium,
                       ),
+                      if (pack != null)
+                        Text(strings.engineUsage(pack.engine), style: textTheme.bodyMedium),
                       const SizedBox(height: 16),
                       Card(
                         margin: EdgeInsets.zero,

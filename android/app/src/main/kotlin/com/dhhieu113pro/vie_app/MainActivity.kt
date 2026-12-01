@@ -10,11 +10,13 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import java.io.File
 
 class MainActivity : AudioServiceActivity() {
     private val audioExport = AudioExport(this)
     private val notificationPermission = NotificationPermission(this)
+    private var thumbnailChannel: MethodChannel? = null
     private var downloadChannel: MethodChannel? = null
     private var startupChannel: MethodChannel? = null
     @Volatile private var startupComplete = false
@@ -82,6 +84,8 @@ class MainActivity : AudioServiceActivity() {
         if (EngineDownloadService.onInstalled === engineInstalledListener) {
             EngineDownloadService.onInstalled = null
         }
+        thumbnailChannel?.setMethodCallHandler(null)
+        thumbnailChannel = null
         downloadChannel?.setMethodCallHandler(null)
         downloadChannel = null
         startupChannel?.setMethodCallHandler(null)
@@ -100,6 +104,19 @@ class MainActivity : AudioServiceActivity() {
                     result.success(null)
                 } else {
                     result.notImplemented()
+                }
+            }
+        }
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        thumbnailChannel = MethodChannel(
+            messenger, "vie/document-thumbnail", StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue(),
+        ).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method != "pdf") {
+                    result.notImplemented()
+                } else {
+                    val thumbnail = runCatching { renderPdfThumbnail(call.arguments as String) }.getOrNull()
+                    result.success(thumbnail)
                 }
             }
         }

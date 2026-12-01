@@ -15,6 +15,7 @@ import 'package:vie_app/services/android_engine_download.dart';
 import 'package:vie_app/services/app_paths.dart';
 import 'package:vie_app/services/app_preferences.dart';
 import 'package:vie_app/services/app_storage.dart';
+import 'package:vie_app/services/document_thumbnail.dart';
 import 'package:vie_app/services/engine_pack_download.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
@@ -107,6 +108,9 @@ Future<App> _loadApp(DateTime startedAt) async {
       ];
     },
   );
+  unawaited(library.restoreThumbnails(readDocumentThumbnail).catchError((Object error) {
+    debugPrint('Restoring document thumbnails failed: $error');
+  }));
   final (modelId, preferences) = await (
     _activeModel(
       support,

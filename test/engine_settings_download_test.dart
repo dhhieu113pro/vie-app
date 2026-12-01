@@ -135,6 +135,9 @@ void main() {
       final supertonicRow = find.byKey(
         const Key('settings-engine-supertonic-3'),
       );
+      expect(find.text('Recommended for Vietnamese'), findsOneWidget);
+      expect(find.text('Recommended for English'), findsOneWidget);
+      expect(find.text('Best for English. Also reads Vietnamese.'), findsOneWidget);
       expect(
         tester.getTopLeft(kokoroRow).dy,
         lessThan(tester.getTopLeft(supertonicRow).dy),
