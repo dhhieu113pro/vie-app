@@ -135,12 +135,12 @@ void main() {
       'Open source credits',
       'Permissions & Notifications',
       'Privacy policy',
-      'Welcome & setup',
+      'Welcome',
     ]);
     locale.setLocale(const Locale('vi'));
     await tester.pumpAndSettle();
     expectOrder([
-      'Chào mừng & thiết lập',
+      'Chào mừng',
       'Chính sách quyền riêng tư',
       'Ghi công mã nguồn mở',
       'Ngôn ngữ & giao diện',
