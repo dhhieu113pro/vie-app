@@ -4,6 +4,7 @@ import 'package:vie_app/app.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/screens/create_voice_screen.dart';
+import 'package:vie_app/screens/home_scene.dart';
 import 'package:vie_app/screens/record_voice_screen.dart';
 import 'package:vie_app/screens/settings_screen.dart';
 import 'package:vie_app/screens/voice_clone_screen.dart';
@@ -100,6 +101,46 @@ void expectNoLightColors(WidgetTester tester, {Finder? scope}) {
 }
 
 void main() {
+  testWidgets('the Continue Reading card uses the theme surface in Light mode', (
+    tester,
+  ) async {
+    final playback = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+    )..setDocument('A document', 'One section.');
+    addTearDown(playback.dispose);
+    await playback.playDocument();
+
+    Future<void> show(ThemeMode mode) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: mode,
+        home: Scaffold(
+          body: HomeScene(
+            locale: const Locale('en'),
+            onOpenVoices: () {},
+            onContinueListening: () {},
+            playback: playback,
+          ),
+        ),
+      ),
+    );
+
+    final card = find.ancestor(
+      of: find.byKey(const Key('home-continue')),
+      matching: find.byType(Card),
+    );
+    await show(ThemeMode.light);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Card>(card).color, AppColors.surfaceContainerHigh);
+    await show(ThemeMode.dark);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Card>(card).color, AppColors.darkPrimaryContainer);
+  });
+
   testWidgets('bottom navigation follows the in-app dark theme', (
     tester,
   ) async {
