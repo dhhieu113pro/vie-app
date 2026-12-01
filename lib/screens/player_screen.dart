@@ -10,6 +10,7 @@ import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 /// Stitch "Text Reader - Active Playback" as a full-screen, minimizable player.
 class PlayerScreen extends StatelessWidget {
@@ -91,6 +92,8 @@ class PlayerScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 6),
+      const VieLogo(),
+      const SizedBox(width: 8),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

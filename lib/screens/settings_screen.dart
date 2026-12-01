@@ -12,6 +12,7 @@ import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_buffer.dart';
 import 'package:vie_app/theme/app_theme.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -59,7 +60,7 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Text(s.settingsTitle, style: theme.textTheme.headlineLarge),
+            BrandedTitle(s.settingsTitle, style: theme.textTheme.headlineLarge),
             const SizedBox(height: 16),
             if (showReaderSettings) ...[
               _GroupLabel(s.voiceAndReader),
@@ -255,7 +256,7 @@ class _LanguageAppearanceScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Text(s.appearanceLanguage, style: theme.textTheme.headlineLarge),
+              BrandedTitle(s.appearanceLanguage, style: theme.textTheme.headlineLarge, maxLines: 2),
               const SizedBox(height: 24),
               _GroupLabel(s.languageGroup),
               _SettingsGroup([

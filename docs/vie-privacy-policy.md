@@ -1,6 +1,6 @@
-# Vie - AI Voices Privacy Policy
+# Vie. Offline AI Voice Privacy Policy
 
-This policy covers the standard Vie - AI Voices app.
+This policy covers the standard Vie. Offline AI Voice app.
 
 ## Offline reading
 
@@ -22,8 +22,8 @@ If you export audio or use the system share sheet, Vie sends a copy to the locat
 
 ## Retention and deletion
 
-Vie keeps saved documents and preferences in app storage until you delete them or clear the app’s data. Delete individual documents in the library and remove generated audio in Settings, under Storage. Clearing app data or removing the app normally removes its local data. Copies you export or back up are managed separately by their destination or backup provider.
+Vie keeps saved documents and preferences in app storage until you delete them or clear the app’s data. Delete individual documents in the library. Remove generated audio and downloaded engines in Settings, under Storage. Clearing app data or removing the app normally removes its local data. Copies you export or back up are managed separately by their destination or backup provider.
 
 ## Privacy questions and updates
 
-Use the developer contact in the Vie - AI Voices listing on Google Play for questions about this policy or how Vie handles data. Review this page when you update Vie for the policy that applies to your version.
+Use the developer contact in the Vie. Offline AI Voice listing on Google Play for questions about this policy or how Vie handles data. Review this page when you update Vie for the policy that applies to your version.

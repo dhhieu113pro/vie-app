@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class RecordVoiceScreen extends StatefulWidget {
   const RecordVoiceScreen({super.key, required this.locale});
@@ -166,7 +167,7 @@ class _RecordVoiceScreenState extends State<RecordVoiceScreen> {
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.close),
         ),
-        title: Text(s.recordVoiceTitle),
+        title: BrandedTitle(s.recordVoiceTitle),
       ),
       body: SafeArea(
         child: ListView(

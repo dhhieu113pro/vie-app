@@ -7,6 +7,7 @@ import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 /// Stitch audiobook library backed by the user's persisted documents.
 class LibraryScreen extends StatefulWidget {
@@ -155,11 +156,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: BrandedTitle(
                             s.libraryTitle,
                             style: Theme.of(context).textTheme.headlineSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         IconButton(

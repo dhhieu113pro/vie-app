@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 enum _NotificationAccess { allowed, requestable, blocked, unavailable }
 
@@ -92,7 +93,7 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
       _NotificationAccess.unavailable => s.notificationUnavailable,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(s.permissionsTitle)),
+      appBar: AppBar(title: BrandedTitle(s.permissionsTitle)),
       body: SafeArea(
         top: false,
         child: ListView(

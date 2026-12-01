@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/cit_playback.dart';
 import '../services/voice_clone.dart';
 import 'create_voice_screen.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class VoiceCloneScreen extends StatefulWidget {
   const VoiceCloneScreen({
@@ -138,7 +139,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Giọng của tôi'),
+      title: const BrandedTitle('Giọng của tôi'),
       actions: [
         IconButton(
           key: const Key('voice-clone-tips'),
