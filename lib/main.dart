@@ -17,6 +17,7 @@ import 'package:vie_app/services/app_preferences.dart';
 import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/engine_pack_download.dart';
 import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/native_reader.dart';
@@ -165,6 +166,34 @@ Future<App> _loadApp(DateTime startedAt) async {
   playback.setSpeed(preferences.speed);
   playback.setParagraphPause(preferences.paragraphPauseSeconds);
   final localDownloads = <ReaderEngine, EnginePackDownloadClient>{};
+  ModelDownloadClient downloadClient(EnginePack pack) => Platform.isAndroid
+      ? AndroidEngineDownloadClient(root, pack)
+      : localDownloads.putIfAbsent(
+          pack.engine,
+          () => EnginePackDownloadClient(root: root, pack: pack),
+        );
+
+  Future<void> prepareEngineDeletion(ReaderEngine engine) async {
+    for (final candidate in EnginePack.downloadableEngines) {
+      if (candidate != engine && !(engine.isVieNeu && candidate.isVieNeu)) continue;
+      final client = downloadClient(EnginePack.forEngine(candidate));
+      if ((await client.status()).isActive) throw const EngineDownloadInProgress();
+    }
+    if (playback.readerEngine != engine) return;
+    if (playback.isSwitchingEngine || playback.isExporting) {
+      throw StateError('The reading engine is busy');
+    }
+    await playback.stop();
+    final replacement = ReaderEngine.values.where((candidate) {
+      return candidate != engine && LocalSynthesisClient.modelInstalled(models, candidate);
+    }).firstOrNull;
+    if (replacement == null) {
+      await playback.clearReaderEngine(synthesis.clearReaderEngine);
+    } else {
+      await playback.switchReaderEngine(replacement);
+    }
+  }
+
   return App(
     setupStore: setup,
     initialSetupRequired: modelId == null,
@@ -176,14 +205,10 @@ Future<App> _loadApp(DateTime startedAt) async {
       sectionCache: sectionCache,
       waitForAudioWrites: synthesis.waitForAudioWrites,
       deleteReaderAudio: history.deleteReaderAudio,
+      prepareEngineDeletion: prepareEngineDeletion,
     ),
     loadEngines: synthesis.listEngines,
-    createDownloadClient: (pack) => Platform.isAndroid
-        ? AndroidEngineDownloadClient(root, pack)
-        : localDownloads.putIfAbsent(
-            pack.engine,
-            () => EnginePackDownloadClient(root: root, pack: pack),
-          ),
+    createDownloadClient: downloadClient,
     playback: playback,
     libraryStore: library,
     voiceClones: Platform.isAndroid ? null : voiceClones,

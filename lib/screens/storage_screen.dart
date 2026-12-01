@@ -20,18 +20,27 @@ class StorageScreen extends StatefulWidget {
 }
 
 class _StorageScreenState extends State<StorageScreen> {
-  late Future<StorageUsage> _usage = widget.storage.measure();
-  bool _clearing = false;
+  late var _usage = _measure();
+  bool _busy = false;
 
-  void _refresh() => setState(() => _usage = widget.storage.measure());
+  Future<(StorageUsage, Map<ReaderEngine, int>)> _measure() =>
+      (widget.storage.measure(), widget.storage.engineSizes()).wait;
 
-  Future<void> _confirmClear() async {
+  void _refresh() => setState(() => _usage = _measure());
+
+  Future<void> _confirm({
+    required String title,
+    required String message,
+    required String action,
+    required String failure,
+    required Future<void> Function() run,
+  }) async {
     final s = widget.strings;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(s.clearGeneratedAudio),
-        content: Text(s.clearGeneratedAudioConfirm),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -39,98 +48,143 @@ class _StorageScreenState extends State<StorageScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(s.clearGeneratedAudio),
+            child: Text(action),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    setState(() => _clearing = true);
-    final clear = widget.storage.clearGeneratedAudio;
+    if (confirmed != true || !mounted || _busy) return;
+    setState(() => _busy = true);
     try {
-      final playback = widget.playback;
-      if (playback == null) {
-        await clear();
-      } else {
-        await playback.clearGeneratedAudio(clear);
-      }
-    } catch (_) {
+      await run();
+    } catch (error) {
       if (mounted) {
+        final message = error is EngineDownloadInProgress
+            ? s.deleteEngineDownloading
+            : failure;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(s.clearGeneratedAudioFailed)));
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) {
         setState(() {
-          _clearing = false;
-          _usage = widget.storage.measure();
+          _busy = false;
+          _usage = _measure();
         });
       }
     }
+  }
+
+  Future<void> _confirmClear() {
+    final s = widget.strings;
+    final playback = widget.playback;
+    final clear = widget.storage.clearGeneratedAudio;
+    return _confirm(
+      title: s.clearGeneratedAudio,
+      message: s.clearGeneratedAudioConfirm,
+      action: s.clearGeneratedAudio,
+      failure: s.clearGeneratedAudioFailed,
+      run: playback == null ? clear : () => playback.clearGeneratedAudio(clear),
+    );
+  }
+
+  Future<void> _confirmDelete(ReaderEngine engine) {
+    final s = widget.strings;
+    return _confirm(
+      title: s.deleteEngineTitle(engine.label),
+      message: s.deleteEngineConfirm,
+      action: s.deleteEngine,
+      failure: s.deleteEngineFailed,
+      run: () => widget.storage.deleteEngine(engine),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.strings;
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(s.storageTitle),
-        actions: [
-          IconButton(
-            tooltip: s.refreshStorage,
-            onPressed: _clearing ? null : _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: FutureBuilder<StorageUsage>(
-          future: _usage,
-          builder: (context, snapshot) {
-            final usage = snapshot.data;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                if (_clearing ||
-                    snapshot.connectionState == ConnectionState.waiting)
-                  const LinearProgressIndicator(),
-                if (snapshot.hasError)
-                  ListTile(title: Text(s.storageReadFailed)),
-                ListTile(
-                  leading: const Icon(Icons.memory),
-                  title: Text(s.engineStorage),
-                  subtitle: Text(
-                    usage == null ? '—' : _size(usage.engineBytes),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.audio_file_outlined),
-                  title: Text(s.generatedAudioStorage),
-                  subtitle: Text(usage == null ? '—' : _size(usage.audioBytes)),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    key: const Key('storage-clear-audio'),
-                    onPressed:
-                        _clearing ||
-                            snapshot.connectionState != ConnectionState.done ||
-                            (usage?.audioBytes ?? 0) == 0
-                        ? null
-                        : _confirmClear,
-                    icon: Icon(
-                      Icons.delete_outline,
-                      color: theme.colorScheme.error,
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(s.storageTitle),
+          actions: [
+            IconButton(
+              tooltip: s.refreshStorage,
+              onPressed: _busy ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: FutureBuilder<(StorageUsage, Map<ReaderEngine, int>)>(
+            future: _usage,
+            builder: (context, snapshot) {
+              final usage = snapshot.data?.$1;
+              final engines = snapshot.data?.$2;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  if (_busy ||
+                      snapshot.connectionState == ConnectionState.waiting)
+                    const LinearProgressIndicator(),
+                  if (snapshot.hasError)
+                    ListTile(title: Text(s.storageReadFailed)),
+                  ListTile(
+                    leading: const Icon(Icons.memory),
+                    title: Text(s.engineStorage),
+                    subtitle: Text(
+                      usage == null ? '—' : _size(usage.engineBytes),
                     ),
-                    label: Text(s.clearGeneratedAudio),
                   ),
-                ),
-              ],
-            );
-          },
+                  for (final entry
+                      in engines?.entries ??
+                          const <MapEntry<ReaderEngine, int>>[])
+                    ListTile(
+                      title: Text(entry.key.label),
+                      subtitle: Text(_size(entry.value)),
+                      trailing: IconButton(
+                        key: Key('storage-delete-${entry.key.modelId}'),
+                        tooltip: s.deleteEngineTitle(entry.key.label),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed:
+                            _busy ||
+                                snapshot.connectionState != ConnectionState.done
+                            ? null
+                            : () => _confirmDelete(entry.key),
+                      ),
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.audio_file_outlined),
+                    title: Text(s.generatedAudioStorage),
+                    subtitle: Text(
+                      usage == null ? '—' : _size(usage.audioBytes),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      key: const Key('storage-clear-audio'),
+                      onPressed:
+                          _busy ||
+                              snapshot.connectionState !=
+                                  ConnectionState.done ||
+                              (usage?.audioBytes ?? 0) == 0
+                          ? null
+                          : _confirmClear,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: theme.colorScheme.error,
+                      ),
+                      label: Text(s.clearGeneratedAudio),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

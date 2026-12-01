@@ -21,6 +21,17 @@ class TestStorage extends AppStorage {
 
   int audioBytes = 3500;
   int clearCalls = 0;
+  final engines = {ReaderEngine.kokoro: 300000000};
+  final deleted = <ReaderEngine>[];
+
+  @override
+  Future<Map<ReaderEngine, int>> engineSizes() async => Map.of(engines);
+
+  @override
+  Future<void> deleteEngine(ReaderEngine engine) async {
+    deleted.add(engine);
+    engines.remove(engine);
+  }
 
   @override
   Future<StorageUsage> measure() async =>
@@ -34,6 +45,33 @@ class TestStorage extends AppStorage {
 }
 
 void main() {
+  testWidgets('Storage deletes an engine only after confirmation', (
+    tester,
+  ) async {
+    final storage = TestStorage();
+    await tester.pumpWidget(App(storage: storage));
+    await tester.tap(find.text('Cài đặt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings-storage')));
+    await tester.pumpAndSettle();
+
+    final delete = find.byKey(const Key('storage-delete-kokoro'));
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('Xóa Kokoro?'), findsOneWidget);
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(storage.deleted, isEmpty);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa bộ đọc'));
+    await tester.pumpAndSettle();
+    expect(storage.deleted, [ReaderEngine.kokoro]);
+    expect(delete, findsNothing);
+    expect(storage.clearCalls, 0);
+  });
+
   testWidgets('Storage confirms deletion and refreshes the audio total', (
     tester,
   ) async {

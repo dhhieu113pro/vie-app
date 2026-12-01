@@ -303,6 +303,11 @@ class AppStrings {
   String get engineUnavailable => _t('engineUnavailable');
   String get storageTitle => _t('storageTitle');
   String get engineStorage => _t('engineStorage');
+  String get deleteEngine => _t('deleteEngine');
+  String deleteEngineTitle(String name) => _t('deleteEngineTitle').replaceAll('{engine}', name);
+  String get deleteEngineConfirm => _t('deleteEngineConfirm');
+  String get deleteEngineFailed => _t('deleteEngineFailed');
+  String get deleteEngineDownloading => _t('deleteEngineDownloading');
   String get generatedAudioStorage => _t('generatedAudioStorage');
   String get clearGeneratedAudio => _t('clearGeneratedAudio');
   String get clearGeneratedAudioConfirm => _t('clearGeneratedAudioConfirm');
@@ -592,6 +597,11 @@ const Map<String, String> _enStrings = {
   'engineUnavailable': 'Unavailable',
   'storageTitle': 'Storage',
   'engineStorage': 'Engine files',
+  'deleteEngine': 'Delete engine',
+  'deleteEngineTitle': 'Delete {engine}?',
+  'deleteEngineConfirm': 'You’ll need to download this engine again to use it. If it’s the active engine, Vie will stop playback and switch to another installed engine if available.',
+  'deleteEngineFailed': 'Could not delete the engine. Try again.',
+  'deleteEngineDownloading': 'Pause the engine download or wait for it to finish before deleting the files.',
   'generatedAudioStorage': 'Generated audio',
   'clearGeneratedAudio': 'Delete generated audio',
   'clearGeneratedAudioConfirm':
@@ -884,6 +894,11 @@ const Map<String, String> _viStrings = {
   'engineUnavailable': 'Chưa có gói tải xuống',
   'storageTitle': 'Bộ nhớ',
   'engineStorage': 'Tệp bộ máy',
+  'deleteEngine': 'Xóa bộ đọc',
+  'deleteEngineTitle': 'Xóa {engine}?',
+  'deleteEngineConfirm': 'Bạn cần tải lại bộ đọc này để sử dụng. Nếu đây là bộ đọc đang dùng, Vie sẽ dừng phát và chuyển sang bộ đọc khác đã cài đặt nếu có.',
+  'deleteEngineFailed': 'Không thể xóa bộ đọc. Vui lòng thử lại.',
+  'deleteEngineDownloading': 'Hãy tạm dừng hoặc chờ tải xong bộ đọc trước khi xóa tệp.',
   'generatedAudioStorage': 'Âm thanh đã tạo',
   'clearGeneratedAudio': 'Xóa âm thanh đã tạo',
   'clearGeneratedAudioConfirm':

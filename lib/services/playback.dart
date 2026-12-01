@@ -605,14 +605,24 @@ class PlaybackController extends ChangeNotifier {
   Future<void> switchReaderEngine(ReaderEngine engine, {bool force = false}) async {
     final load = loadReaderEngine;
     if (load == null || (!force && _readerEngine == engine) || _isSwitchingEngine) return;
+    await _changeReaderEngine(engine, () => load(engine));
+  }
+
+  Future<void> clearReaderEngine(Future<void> Function() clear) =>
+      _changeReaderEngine(null, clear);
+
+  Future<void> _changeReaderEngine(
+    ReaderEngine? engine,
+    Future<void> Function() change,
+  ) async {
     _isSwitchingEngine = true;
     _cancelTurboTransport?.call();
     notifyListeners();
     try {
-      await load(engine);
+      await change();
       _readerEngine = engine;
       voiceId = '';
-      voiceName = engine.isVieNeu ? 'Ngọc Huyền' : '';
+      voiceName = engine?.isVieNeu == true ? 'Ngọc Huyền' : '';
       _voiceAvatarFile = null;
       _voiceAvatarAsset = null;
       _message = '';

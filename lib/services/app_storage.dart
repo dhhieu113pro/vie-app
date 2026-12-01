@@ -2,8 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'cit_playback.dart';
+import 'playback.dart';
 
 typedef StorageUsage = ({int engineBytes, int audioBytes});
+
+class EngineDownloadInProgress implements Exception {
+  const EngineDownloadInProgress();
+}
 
 class AppStorage {
   const AppStorage({
@@ -13,6 +18,7 @@ class AppStorage {
     required this.sectionCache,
     required this.waitForAudioWrites,
     required this.deleteReaderAudio,
+    this.prepareEngineDeletion,
   });
 
   final Directory modelsRoot;
@@ -21,9 +27,79 @@ class AppStorage {
   final Directory sectionCache;
   final Future<void> Function() waitForAudioWrites;
   final Future<void> Function(Iterable<String>) deleteReaderAudio;
+  final Future<void> Function(ReaderEngine)? prepareEngineDeletion;
+
+  static const _engineFolders = {
+    ReaderEngine.kokoro: 'kokoro',
+    ReaderEngine.supertonic: 'supertonic',
+    ReaderEngine.vieneu: 'vieneu_turbo',
+    ReaderEngine.nano: 'vieneu_nano',
+  };
+
+  Set<String> get _modelRoots => {
+    modelsRoot.path,
+    '${support.path}/vieneu-models',
+  };
+
+  Iterable<String> _downloadPaths(ReaderEngine engine) sync* {
+    yield '${modelsRoot.path}/.engine-downloads/${engine.modelId}';
+    yield '${support.path}/engine-downloads/${engine.modelId}';
+  }
+
+  Future<List<String>> _engineFiles(ReaderEngine engine) async {
+    final folder = _engineFolders[engine]!;
+    final paths = [for (final root in _modelRoots) '$root/$folder'];
+    if (engine.isVieNeu) {
+      final other = engine == ReaderEngine.vieneu
+          ? ReaderEngine.nano
+          : ReaderEngine.vieneu;
+      final otherFolder = _engineFolders[other]!;
+      final otherPaths = [
+        for (final root in _modelRoots) '$root/$otherFolder',
+        ..._downloadPaths(other),
+      ];
+      final otherTypes = await Future.wait(
+        otherPaths.map(
+          (path) => FileSystemEntity.type(path, followLinks: false),
+        ),
+      );
+      if (otherTypes.every((type) => type == FileSystemEntityType.notFound) &&
+          (engine == ReaderEngine.vieneu ||
+              await Future.wait(paths.map((path) => Directory(path).exists()))
+                  .then((found) => found.contains(true)))) {
+        for (final root in _modelRoots) {
+          paths.addAll(['$root/moss_onnx', '$root/sea_g2p.bin']);
+        }
+      }
+      // Both VieNeu variants use this folder, including user-created voices.
+    }
+    return [...paths, ..._downloadPaths(engine)];
+  }
+
+  Future<Map<ReaderEngine, int>> engineSizes() async => {
+    for (final engine in ReaderEngine.values)
+      if (await _sumSizes(await _engineFiles(engine)) case final bytes
+          when bytes > 0)
+        engine: bytes,
+  };
+
+  Future<void> deleteEngine(ReaderEngine engine) async {
+    await prepareEngineDeletion?.call(engine);
+    await waitForAudioWrites();
+    for (final path in await _engineFiles(engine)) {
+      final type = await FileSystemEntity.type(path, followLinks: false);
+      if (type == FileSystemEntityType.directory) {
+        await Directory(path).delete(recursive: true);
+      } else if (type == FileSystemEntityType.file) {
+        await File(path).delete();
+      } else if (type == FileSystemEntityType.link) {
+        await Link(path).delete();
+      }
+    }
+  }
 
   Iterable<String> get _enginePaths sync* {
-    for (final root in {modelsRoot.path, '${support.path}/vieneu-models'}) {
+    for (final root in _modelRoots) {
       for (final name in const [
         'kokoro',
         'supertonic',
