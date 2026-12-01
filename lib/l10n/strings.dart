@@ -28,6 +28,12 @@ class AppStrings {
   String get newDocument => _t('newDocument');
   String get documentChapters => _vi ? 'Chương' : 'Chapters';
   String get documentPages => _vi ? 'Trang' : 'Pages';
+  String get previousDocumentPage => _vi ? 'Trang trước' : 'Previous page';
+  String get previousDocumentChapter => _vi ? 'Chương trước' : 'Previous chapter';
+  String get documentJumpToPage => _vi ? 'Số trang' : 'Page number';
+  String get documentGoToPage => _vi ? 'Đến trang' : 'Go to page';
+  String get documentPageUnavailable =>
+      _vi ? 'Nhập số trang có văn bản.' : 'Enter a page with readable text.';
   String get nextDocumentPage => _vi ? 'Trang tiếp theo' : 'Next page';
   String get nextDocumentChapter => _vi ? 'Chương tiếp theo' : 'Next chapter';
   String get fullDocument => _vi ? 'Toàn bộ tài liệu' : 'Full document';
