@@ -28,6 +28,8 @@ class AppStrings {
   String get newDocument => _t('newDocument');
   String get documentChapters => _vi ? 'Chương' : 'Chapters';
   String get documentPages => _vi ? 'Trang' : 'Pages';
+  String get nextDocumentPage => _vi ? 'Trang tiếp theo' : 'Next page';
+  String get nextDocumentChapter => _vi ? 'Chương tiếp theo' : 'Next chapter';
   String get fullDocument => _vi ? 'Toàn bộ tài liệu' : 'Full document';
   String documentPartNumber(int number, {required bool isPdf}) {
     final label = isPdf ? (_vi ? 'Trang' : 'Page') : (_vi ? 'Chương' : 'Chapter');

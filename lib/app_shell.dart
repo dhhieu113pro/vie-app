@@ -388,7 +388,7 @@ class _AppShellState extends State<AppShell> {
         book.title,
         book.text,
         part: book.parts.length > 1 ? book.parts.first : null,
-        pdfPages: book.format == 'pdf' ? book.parts : const [],
+        documentParts: book.parts,
       );
     }
     if (play) unawaited(playback.playDocument());

@@ -264,7 +264,9 @@ class PlaybackController extends ChangeNotifier {
         }
         unawaited(_startRequestedSection());
       } else {
-        if (_isPlaying && next == _documentSectionCount && _advancePdfPage()) {
+        if (_isPlaying &&
+            next == _documentSectionCount &&
+            _advanceDocumentPart()) {
           return;
         }
         _isPlaying = false;
@@ -316,7 +318,7 @@ class PlaybackController extends ChangeNotifier {
   /// The document exactly as typed, so the reader can open it for editing.
   String text = '';
   DocumentPart? _documentPart;
-  List<DocumentPart> _pdfPages = const [];
+  List<DocumentPart> _documentParts = const [];
   DocumentPart? get documentPart => _documentPart;
   double speed = 1.0;
   int _paragraphPauseSeconds = defaultParagraphPauseSeconds;
@@ -430,11 +432,14 @@ class PlaybackController extends ChangeNotifier {
     String title,
     String text, {
     DocumentPart? part,
-    List<DocumentPart>? pdfPages,
+    List<DocumentPart>? documentParts,
   }) {
     unawaited(_cancelPlayback());
-    _pdfPages = pdfPages ??
-        (this.text == text && _pdfPages.contains(part) ? _pdfPages : const []);
+    _documentParts =
+        documentParts ??
+        (this.text == text && _documentParts.contains(part)
+            ? _documentParts
+            : const []);
     this.title = title;
     this.text = text;
     _documentPart = part;
@@ -449,14 +454,20 @@ class PlaybackController extends ChangeNotifier {
     unawaited(_restoreGeneratedSections());
   }
 
-  bool _advancePdfPage() {
+  DocumentPart? get nextDocumentPart {
     final current = _documentPart;
-    if (current == null) return false;
-    final index = _pdfPages.indexOf(current);
-    if (index < 0 || index + 1 >= _pdfPages.length) return false;
+    if (current == null) return null;
+    final index = _documentParts.indexOf(current);
+    if (index < 0 || index + 1 >= _documentParts.length) return null;
+    return _documentParts[index + 1];
+  }
+
+  bool _advanceDocumentPart() {
+    final next = nextDocumentPart;
+    if (next == null) return false;
 
     if (_isPreparing) _audioCacheRevision++;
-    _documentPart = _pdfPages[index + 1];
+    _documentPart = next;
     _sections = _splitCurrentDocument();
     _documentSectionCount = _sections.length;
     unawaited(_prepareDocument(0, saveToHistory: false));
