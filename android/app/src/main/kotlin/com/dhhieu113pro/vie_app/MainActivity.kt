@@ -74,7 +74,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == EngineDownloadService.OPEN) {
-            downloadChannel?.invokeMethod("openDownload", null)
+            downloadChannel?.invokeMethod("openDownload", intent.getStringExtra(EngineDownloadService.MODEL_ID))
         }
     }
 
@@ -120,7 +120,11 @@ class MainActivity : AudioServiceActivity() {
                         }
                     }
                     "status" -> result.success(EngineDownloadService.status(id))
-                    "pending" -> result.success(EngineDownloadService.pending())
+                    "pending" -> {
+                        val requested = intent.getStringExtra(EngineDownloadService.MODEL_ID)
+                        intent.removeExtra(EngineDownloadService.MODEL_ID)
+                        result.success(requested ?: EngineDownloadService.pending())
+                    }
                     "acknowledge" -> {
                         EngineDownloadService.acknowledge(this@MainActivity, id)
                         result.success(null)

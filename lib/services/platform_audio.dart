@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'playback.dart';
+import 'wave_header.dart';
 
 typedef _SectionPosition = ({int index, Duration offset});
 
@@ -15,6 +17,7 @@ class JustAudioSink implements AudioSink {
 
   final AudioPlayer? _injected;
   AudioPlayer? _player;
+  int _transportRevision = 0;
   AudioPlayer get player => _player ??= _injected ?? AudioPlayer();
 
   @override
@@ -25,23 +28,57 @@ class JustAudioSink implements AudioSink {
 
   @override
   Future<void> play(String path) async {
+    final revision = ++_transportRevision;
     await player.setFilePath(path);
+    if (revision != _transportRevision) return;
     // just_audio's play() future completes when playback stops, not when it
     // starts; awaiting it would block every caller for the whole section.
     unawaited(player.play());
   }
 
-  List<IndexedAudioSource> _tracks(PlaylistSection section, int index) => [
+  Future<List<IndexedAudioSource>> _tracks(
+    PlaylistSection section,
+    int index,
+  ) async => [
     AudioSource.uri(
       Uri.file(section.path),
       tag: (index: index, offset: Duration.zero),
     ),
     if (section.pauseAfter > Duration.zero)
-      SilenceAudioSource(
-        duration: section.pauseAfter,
-        tag: (index: index, offset: section.speechDuration),
-      ),
+      await _pauseTrack(section.pauseAfter, (
+        index: index,
+        offset: section.speechDuration,
+      )),
   ];
+
+  Future<IndexedAudioSource> _pauseTrack(
+    Duration duration,
+    _SectionPosition tag,
+  ) async {
+    if (Platform.isAndroid)
+      return SilenceAudioSource(duration: duration, tag: tag);
+    // just_audio's silence source is Android-only. Other platforms play a silent WAV.
+    const sampleRate = 24000;
+    final bytes =
+        duration.inMicroseconds *
+        sampleRate ~/
+        Duration.microsecondsPerSecond *
+        2;
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}/vie-silence-$bytes.wav');
+    if (!await file.exists()) {
+      final draft = await directory.createTemp('vie-silence-');
+      try {
+        final wave = Uint8List(44 + bytes)
+          ..setAll(0, pcm16MonoWaveHeader(bytes, sampleRate));
+        final output = await File('${draft.path}/audio.wav').writeAsBytes(wave);
+        await output.rename(file.path);
+      } finally {
+        await draft.delete(recursive: true);
+      }
+    }
+    return AudioSource.uri(file.uri, tag: tag);
+  }
 
   @override
   Future<void> playPlaylist(
@@ -49,9 +86,12 @@ class JustAudioSink implements AudioSink {
     required int startIndex,
     bool startPlaying = true,
   }) async {
+    final revision = ++_transportRevision;
     final tracks = [
-      for (final (index, section) in sections.indexed) ..._tracks(section, index),
+      for (final (index, section) in sections.indexed)
+        ...await _tracks(section, index),
     ];
+    if (revision != _transportRevision) return;
     await player.setAudioSources(
       tracks,
       initialIndex: tracks.indexWhere(
@@ -59,13 +99,16 @@ class JustAudioSink implements AudioSink {
       ),
       initialPosition: Duration.zero,
     );
-    if (startPlaying) unawaited(player.play());
+    if (startPlaying && revision == _transportRevision)
+      unawaited(player.play());
   }
 
   @override
-  Future<void> appendToPlaylist(PlaylistSection section) {
+  Future<void> appendToPlaylist(PlaylistSection section) async {
+    final revision = _transportRevision;
     final last = player.sequence.last.tag as _SectionPosition;
-    return player.addAudioSources(_tracks(section, last.index + 1));
+    final tracks = await _tracks(section, last.index + 1);
+    if (revision == _transportRevision) await player.addAudioSources(tracks);
   }
 
   @override
@@ -98,7 +141,10 @@ class JustAudioSink implements AudioSink {
   Future<void> resume() async => unawaited(player.play());
 
   @override
-  Future<void> stop() => player.stop();
+  Future<void> stop() {
+    _transportRevision++;
+    return player.stop();
+  }
 
   @override
   Future<void> seek(Duration to) => player.seek(to);

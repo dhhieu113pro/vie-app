@@ -346,7 +346,10 @@ class PlaybackController extends ChangeNotifier {
           ? setPlaybackSpeed
           : null;
   double get _synthesisSpeed => _localSpeed == null ? speed : 1.0;
-  String get _language => _readerEngine?.languageFor(selectedVoiceId) ?? 'vi';
+  // Supertonic detects the language of each section from its text.
+  String? get _language => _readerEngine == ReaderEngine.supertonic
+      ? null
+      : _readerEngine?.languageFor(selectedVoiceId) ?? 'vi';
   List<SectionState> _sections = const [];
   List<HistoryItem> _history = const [];
   int _activeIndex = -1;

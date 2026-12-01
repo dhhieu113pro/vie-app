@@ -28,8 +28,9 @@ void main() {
             activate: (_) async {},
             download: (_) async =>
                 fail('Inline controls should stay on the list'),
-            readDownload: () async =>
-                status.state == 'idle' ? null : (engine, status),
+            readDownloads: () async => {
+              if (status.state != 'idle') engine: status,
+            },
             toggleDownload: (pack, pause) async {
               expect(pack.engine, engine);
               toggles.add(pause);
@@ -94,8 +95,81 @@ void main() {
     },
   );
 
+  testWidgets(
+    'engine downloads progress independently and rows are alphabetical',
+    (tester) async {
+      const kokoro = ReaderEngine.kokoro;
+      const turbo = ReaderEngine.vieneu;
+      const supertonic = ReaderEngine.supertonic;
+      final downloads = <ReaderEngine, DownloadStatus>{};
+      final toggles = <(ReaderEngine, bool)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EngineSettingsScreen(
+            locale: const Locale('en'),
+            load: () async => EngineCatalog(null, [
+              for (final engine in [turbo, kokoro, supertonic])
+                EngineOption(
+                  engine,
+                  installed: downloads[engine]?.state == 'ready',
+                ),
+            ]),
+            activate: (_) async {},
+            download: (_) async =>
+                fail('Tapping an available engine starts inline'),
+            readDownloads: () async => Map.of(downloads),
+            toggleDownload: (pack, pause) async {
+              final engine = pack.engine;
+              toggles.add((engine, pause));
+              downloads[engine] = DownloadStatus(
+                state: pause ? 'cancelled' : 'downloading',
+                percent: engine == turbo ? 32 : 68,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final kokoroRow = find.byKey(const Key('settings-engine-kokoro'));
+      final turboRow = find.byKey(const Key('settings-engine-vieneu-turbo'));
+      final supertonicRow = find.byKey(
+        const Key('settings-engine-supertonic-3'),
+      );
+      expect(
+        tester.getTopLeft(kokoroRow).dy,
+        lessThan(tester.getTopLeft(supertonicRow).dy),
+      );
+      expect(
+        tester.getTopLeft(supertonicRow).dy,
+        lessThan(tester.getTopLeft(turboRow).dy),
+      );
+      await tester.tap(turboRow);
+      await tester.pumpAndSettle();
+      await tester.tap(kokoroRow);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Downloading engine · 32%'), findsOneWidget);
+      expect(find.textContaining('Downloading engine · 68%'), findsOneWidget);
+      final pauseTurbo = find.descendant(
+        of: turboRow,
+        matching: find.byTooltip('Pause download'),
+      );
+      await tester.tap(pauseTurbo);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Download paused · 32%'), findsOneWidget);
+      expect(find.textContaining('Downloading engine · 68%'), findsOneWidget);
+
+      downloads[kokoro] = const DownloadStatus(state: 'ready', percent: 100);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Installed'), findsOneWidget);
+      expect(find.byTooltip('Resume download'), findsOneWidget);
+      expect(toggles, [(turbo, false), (kokoro, false), (turbo, true)]);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test(
-    'checking Settings progress keeps the completion notification',
+    'Settings reads every active download without acknowledging completion',
     () async {
       const channel = MethodChannel('vieneu/engine-download');
       final messenger =
@@ -103,16 +177,19 @@ void main() {
       final methods = <String>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         methods.add(call.method);
-        return call.arguments == 'kokoro'
-            ? {'state': 'ready', 'percent': 100}
-            : null;
+        return switch (call.arguments) {
+          'kokoro' => {'state': 'ready', 'percent': 100},
+          'supertonic-3' => {'state': 'downloading', 'percent': 35},
+          _ => null,
+        };
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-      final download = await AndroidEngineDownloadClient.pendingStatus();
-      expect(download?.$1, ReaderEngine.kokoro);
-      expect(download?.$2.state, 'ready');
-      expect(methods, ['status', 'status']);
+      final downloads = await AndroidEngineDownloadClient.downloadStatuses();
+      expect(downloads.keys, [ReaderEngine.kokoro, ReaderEngine.supertonic]);
+      expect(downloads[ReaderEngine.kokoro]?.state, 'ready');
+      expect(downloads[ReaderEngine.supertonic]?.percent, 35);
+      expect(methods, ['status', 'status', 'status']);
     },
   );
 }

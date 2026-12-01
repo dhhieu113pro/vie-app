@@ -164,6 +164,7 @@ Future<App> _loadApp(DateTime startedAt) async {
   }
   playback.setSpeed(preferences.speed);
   playback.setParagraphPause(preferences.paragraphPauseSeconds);
+  final localDownloads = <ReaderEngine, EnginePackDownloadClient>{};
   return App(
     setupStore: setup,
     initialSetupRequired: modelId == null,
@@ -179,7 +180,10 @@ Future<App> _loadApp(DateTime startedAt) async {
     loadEngines: synthesis.listEngines,
     createDownloadClient: (pack) => Platform.isAndroid
         ? AndroidEngineDownloadClient(root, pack)
-        : EnginePackDownloadClient(root: root, pack: pack),
+        : localDownloads.putIfAbsent(
+            pack.engine,
+            () => EnginePackDownloadClient(root: root, pack: pack),
+          ),
     playback: playback,
     libraryStore: library,
     voiceClones: Platform.isAndroid ? null : voiceClones,

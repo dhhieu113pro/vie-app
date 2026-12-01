@@ -66,7 +66,7 @@ void main() {
     final menu = find.byKey(const Key('reader-engine'));
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    expect(find.text('English · Supertonic 3'), findsOneWidget);
+    expect(find.text('English / Tiếng Việt · Supertonic 3'), findsOneWidget);
     final current = find.byKey(const Key('reader-engine-vieneu'));
     expect(tester.widget<CheckedPopupMenuItem<ReaderEngine>>(current).checked,
         isTrue);
@@ -93,6 +93,15 @@ void main() {
     final voiceEngine = find.byKey(const Key('voice-engine'));
     await tester.tap(voiceEngine);
     await tester.pumpAndSettle();
+    expect(find.text('English / Tiếng Việt · Supertonic 3'), findsOneWidget);
+    expect(find.text('Tiếng Việt · VieNeu Turbo'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('voice-engine-kokoro')),
+        matching: find.text('English · Kokoro'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('voice-engine-vieneu')));
     await tester.pumpAndSettle();
     expect(playback.readerEngine, ReaderEngine.vieneu);
@@ -102,7 +111,7 @@ void main() {
     await tester.tap(find.byKey(const Key('voice-engine-kokoro')));
     await tester.pumpAndSettle();
     expect(playback.readerEngine, ReaderEngine.kokoro);
-    expect(find.text('Kokoro'), findsOneWidget);
+    expect(find.text('English · Kokoro'), findsOneWidget);
     expect(find.text('Ngọc Huyền'), findsNothing);
     await tester.tap(find.byKey(const Key('voice-preview-bf_emma')));
     await tester.pump();
@@ -117,6 +126,22 @@ void main() {
     expect(synthesis.voiceId, 'bf_emma');
     expect(synthesis.language, 'en-gb');
     expect(tester.takeException(), isNull);
+  });
+
+  test('Supertonic passes Vietnamese text to native language detection', () async {
+    final synthesis = _RecordingSynthesis();
+    final playback = PlaybackController(
+      synthesis: synthesis,
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+      readerEngine: ReaderEngine.supertonic,
+    )..setDocument('Doc', 'Xin chào, mình là Maya.');
+    addTearDown(playback.dispose);
+
+    await playback.generateSection(0);
+    expect(synthesis.calls, ['Xin chào, mình là Maya.']);
+    expect(synthesis.language, isNull);
   });
 
   test('controller sends the selected speed and voice to synthesis', () async {

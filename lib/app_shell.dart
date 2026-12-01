@@ -112,9 +112,9 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  Future<void> _openPendingDownload() async {
+  Future<void> _openPendingDownload([String? modelId]) async {
     if (_needsSetup || _welcomeOpen || _downloadRouteOpen) return;
-    final pack = await AndroidEngineDownloadClient.pendingPack();
+    final pack = await AndroidEngineDownloadClient.pendingPack(modelId);
     if (!mounted || pack == null || _welcomeOpen || _downloadRouteOpen) return;
     await _downloadReaderEngine(pack);
   }
@@ -486,7 +486,7 @@ class _AppShellState extends State<AppShell> {
             pack: pack,
             onDone: () => navigator.pop(true),
             onCancel: () => navigator.pop(false),
-            onBackground: client is AndroidEngineDownloadClient
+            onBackground: widget.createDownloadClient != null
                 ? () => navigator.pop(false)
                 : null,
           ),
@@ -506,7 +506,7 @@ class _AppShellState extends State<AppShell> {
     final load = widget.loadEngines;
     if (load == null) return;
     final createDownloadClient = widget.createDownloadClient;
-    final canToggle = Platform.isAndroid && createDownloadClient != null;
+    final canToggle = createDownloadClient != null;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EngineSettingsScreen(
@@ -518,9 +518,17 @@ class _AppShellState extends State<AppShell> {
             await _selectReaderEngine(engine, force: true);
           },
           download: _downloadReaderEngine,
-          readDownload: canToggle
-              ? AndroidEngineDownloadClient.pendingStatus
-              : null,
+          readDownloads: !canToggle
+              ? null
+              : Platform.isAndroid
+              ? AndroidEngineDownloadClient.downloadStatuses
+              : () async => {
+                  for (final engine in EnginePack.downloadableEngines)
+                    if (await createDownloadClient(EnginePack.forEngine(engine)).status()
+                        case final status when status.state != 'idle')
+                      engine: status,
+                },
+          onInstalled: Platform.isAndroid ? null : _recordInstalledExample,
           toggleDownload: canToggle
               ? (pack, pause) {
                   final client = createDownloadClient(pack);
@@ -565,7 +573,7 @@ class _AppShellState extends State<AppShell> {
               : (voice) async {
                   final language = engine?.languageFor(voice.id) ?? 'vi';
                   final audio = await playback.synthesis.generate(
-                    voicePreviewText(voice.id, voice.name, language: language),
+                    voicePreviewText(voice.name, language: language),
                     voiceId: voice.id,
                     voiceName: voice.name,
                     language: language,

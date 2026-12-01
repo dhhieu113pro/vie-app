@@ -339,21 +339,23 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final sortedRows = [...rows]
+      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return Material(
       color: colors.surface,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          for (var index = 0; index < rows.length; index++) ...[
+          for (var index = 0; index < sortedRows.length; index++) ...[
             if (index > 0)
               Divider(
                 height: 1,
                 thickness: 1,
-                indent: rows[index].icon == null ? 14 : 56,
+                indent: sortedRows[index].icon == null ? 14 : 56,
                 color: colors.outlineVariant.withValues(alpha: 0.45),
               ),
-            rows[index],
+            sortedRows[index],
           ],
         ],
       ),
