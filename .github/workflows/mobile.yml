@@ -31,8 +31,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libclang-dev cmake
-          sdkmanager 'ndk;28.2.13676358'
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          ndk_version=28.2.13676358
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$ndk_version"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
       - run: scripts/prepare-vie.sh android
       - run: flutter build apk --debug --no-pub --target-platform android-arm64
       - run: flutter build appbundle --release --no-pub --target-platform android-arm64
