@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/vie_launch_background" />
+    <item android:width="168dp" android:height="168dp" android:gravity="center"
+        android:drawable="@drawable/vie_icon_foreground" />
+</layer-list>

@@ -1,0 +1,1333 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/data/library.dart';
+
+import 'playback_buffer.dart';
+import 'voice_profiles.dart';
+
+/// One ready-to-play section of the current document.
+class SectionState {
+  const SectionState({
+    required this.text,
+    this.paragraph = 1,
+    this.line = 1,
+    this.state = 'idle',
+    this.audioPath = '',
+    this.duration = 0,
+  });
+
+  final String text;
+  final int paragraph;
+  final int line;
+  String get number => '$paragraph.$line';
+  final String state;
+  final String audioPath;
+  final double duration;
+
+  SectionState copyWith({
+    String? state,
+    String? audioPath,
+    double? duration,
+  }) =>
+      SectionState(
+        text: text,
+        paragraph: paragraph,
+        line: line,
+        state: state ?? this.state,
+        audioPath: audioPath ?? this.audioPath,
+        duration: duration ?? this.duration,
+      );
+}
+
+class AudioAsset {
+  const AudioAsset({
+    required this.id,
+    required this.audioUrl,
+    required this.localPath,
+    required this.duration,
+  });
+
+  final String id;
+  final String audioUrl;
+  final String localPath;
+  final double duration;
+}
+
+enum DocumentAudioState { idle, queued, generating, partial, ready }
+
+typedef DocumentAudioProgress = ({int finished, int total});
+
+extension DocumentAudioProgressState on DocumentAudioProgress {
+  DocumentAudioState get state {
+    if (finished == 0) return DocumentAudioState.idle;
+    return finished == total ? DocumentAudioState.ready : DocumentAudioState.partial;
+  }
+}
+
+class HistoryItem {
+  const HistoryItem({
+    required this.id,
+    required this.text,
+    required this.timestamp,
+    required this.audioUrl,
+    required this.duration,
+    this.title = '',
+  });
+
+  final String id;
+  final String text;
+  final String title;
+  final int timestamp;
+  DateTime get date => DateTime.fromMillisecondsSinceEpoch(timestamp);
+
+  final String audioUrl;
+  final double duration;
+}
+
+abstract class SynthesisClient {
+  Future<AudioAsset> generate(
+    String text, {
+    double speed = 1.0,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  });
+  Future<String> fetchAudio(String audioUrl);
+}
+
+abstract interface class CachedSynthesisClient implements SynthesisClient {
+  Future<AudioAsset?> lookupCached(
+    String text, {
+    required double speed,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  });
+}
+
+abstract interface class TurboStreamingSynthesisClient
+    implements SynthesisClient {
+  TurboAudioStream streamTurboSection(
+    String text, {
+    String? voiceId,
+    String? voiceName,
+  });
+}
+
+typedef TurboAudioStream = ({Future<AudioAsset> audio, void Function() cancel});
+
+class PlaylistSection {
+  const PlaylistSection(this.path, this.speechDuration, this.pauseAfter);
+
+  final String path;
+  final Duration speechDuration;
+  final Duration pauseAfter;
+}
+
+abstract class AudioSink {
+  Stream<Duration> get position;
+  Future<void> play(String path);
+  Future<void> playPlaylist(
+    List<PlaylistSection> sections, {
+    required int startIndex,
+    bool startPlaying = true,
+  });
+  Future<void> appendToPlaylist(PlaylistSection section);
+  Stream<int> get playlistIndex;
+  Stream<void> get completed;
+  Future<void> seekInPlaylist(int index, Duration to);
+  Future<void> pause();
+  Future<void> resume();
+  Future<void> stop();
+  Future<void> seek(Duration to);
+  Future<Duration> duration();
+}
+
+abstract class HistoryStore {
+  Future<List<HistoryItem>> list();
+  Future<void> saveDocument({
+    required String title,
+    required String text,
+    ({String title, String text})? previous,
+  });
+  Future<void> clear();
+}
+
+enum AudioExportDestination { files, library, share }
+
+typedef AudioExportRequest = ({
+  String title,
+  List<List<String>> paragraphs,
+  String? recording,
+  double rate,
+  int pauseSeconds,
+  bool separate,
+  AudioExportDestination destination,
+});
+
+abstract class AudioActions {
+  Future<bool> export(AudioExportRequest request);
+  Future<void> share(String path);
+  Future<void> save(String path);
+}
+
+enum ReaderEngine {
+  kokoro('kokoro', 'Kokoro', 'af_heart'),
+  vieneu('vieneu-turbo', 'VieNeu Turbo', 'ngoc_huyen'),
+  nano('vieneu-nano', 'VieNeu Nano', 'ngoc_huyen'),
+  supertonic('supertonic-3', 'Supertonic 3', 'F1');
+
+  const ReaderEngine(this.modelId, this.label, this.defaultVoiceId);
+
+  final String modelId;
+  final String label;
+  final String defaultVoiceId;
+
+  static ReaderEngine fromModelId(String id) => switch (id) {
+    'kokoro' => kokoro,
+    'vieneu-turbo' => vieneu,
+    'vieneu-nano' => nano,
+    _ => supertonic,
+  };
+
+  bool get isVieNeu => this == vieneu || this == nano;
+
+  String languageFor(String voiceId) => switch (this) {
+    vieneu || nano => 'vi',
+    kokoro => voiceId.startsWith('bf_') || voiceId.startsWith('bm_')
+        ? 'en-gb'
+        : 'en-us',
+    supertonic => 'en',
+  };
+}
+
+/// The single source of truth for Reader, Player, MiniPlayer and History.
+class PlaybackController extends ChangeNotifier {
+  static const defaultParagraphPauseSeconds = 1;
+  static const paragraphPauseOptions = [0, 1, 2, 3, 5];
+  static const speeds = [0.75, 0.90, 1.0, 1.10, 1.25, 1.5, 1.75, 2.0];
+
+  PlaybackController({
+    required this.synthesis,
+    required this.audio,
+    required HistoryStore history,
+    required this.actions,
+    this.turboVoices = false,
+    this.voiceId = '',
+    this.voiceName = '',
+    this.defaultVoiceId = '',
+    this.setPlaybackSpeed,
+    ReaderEngine? readerEngine,
+    this.loadReaderEngine,
+    PlaybackBuffer? bufferSettings,
+  })  : bufferSettings = bufferSettings ?? (turboVoices ? PlaybackBuffer() : null),
+        _readerEngine = readerEngine,
+        _historyStore = history {
+    this.bufferSettings?.addListener(_bufferChanged);
+    _positionSub = audio.position.listen((at) {
+      if (_sectionStarts.isEmpty && _standaloneTitle == null) return;
+      _position = at;
+      notifyListeners();
+    });
+    _indexSub = audio.playlistIndex.listen((index) {
+      if (_sectionStarts.isEmpty ||
+          index >= _sectionStarts.length ||
+          index == _activeIndex) {
+        return;
+      }
+      _activeIndex = index;
+      _position = Duration.zero;
+      notifyListeners();
+    });
+    _completedSub = audio.completed.listen((_) {
+      if (_sectionStarts.isEmpty) {
+        if (_standaloneTitle != null) {
+          _isPlaying = false;
+          _position = _duration;
+          unawaited(audio.pause());
+          notifyListeners();
+        }
+        return;
+      }
+      final next = _activeIndex + 1;
+      final end = next < _sectionStarts.length ? _sectionStarts[next] : _duration;
+      _position = end - _sectionStarts[_activeIndex];
+      if (next < _sectionStarts.length ||
+          (_isPreparing && next < _documentSectionCount)) {
+        if (_requestedStartIndex == null) _requestStart(next);
+        if (!_hasPlaybackBuffer(_requestedStartIndex!)) {
+          _bufferPause ??= audio.pause();
+        }
+        unawaited(_startRequestedSection());
+      } else {
+        if (_isPlaying &&
+            next == _documentSectionCount &&
+            _advanceDocumentPart()) {
+          return;
+        }
+        _isPlaying = false;
+        unawaited(audio.pause());
+      }
+      notifyListeners();
+    });
+  }
+
+  final SynthesisClient synthesis;
+  final AudioSink audio;
+  final HistoryStore _historyStore;
+  final AudioActions actions;
+  final PlaybackBuffer? bufferSettings;
+  bool get _usesTurboStream =>
+      _readerEngine == ReaderEngine.vieneu &&
+      synthesis is TurboStreamingSynthesisClient;
+  int get _bufferSize =>
+      _readerEngine == null || _readerEngine!.isVieNeu
+          ? bufferSettings?.value ?? 1
+          : 1;
+  StreamSubscription<Duration>? _positionSub;
+  late final StreamSubscription<int> _indexSub;
+  late final StreamSubscription<void> _completedSub;
+  List<Duration> _sectionStarts = const [];
+  int _documentSectionCount = 0;
+  int _playRequest = 0;
+  int? _requestedStartIndex;
+  Future<void>? _bufferPause;
+  Duration _requestedStartOffset = Duration.zero;
+  void Function()? _cancelTurboTransport;
+  bool _isPreparing = false;
+  bool _isClearingAudio = false;
+  int _audioCacheRevision = 0;
+  String? _standaloneTitle;
+
+  @override
+  void dispose() {
+    bufferSettings?.removeListener(_bufferChanged);
+    unawaited(_cancelPlayback());
+    _sections = const [];
+    _positionSub?.cancel();
+    _indexSub.cancel();
+    _completedSub.cancel();
+    super.dispose();
+  }
+
+  String title = '';
+  /// The document exactly as typed, so the reader can open it for editing.
+  String text = '';
+  DocumentPart? _documentPart;
+  List<DocumentPart> _documentParts = const [];
+  DocumentPart? get documentPart => _documentPart;
+  double speed = 1.0;
+  int _paragraphPauseSeconds = defaultParagraphPauseSeconds;
+  int get paragraphPauseSeconds => _paragraphPauseSeconds;
+  final bool turboVoices;
+  final Future<void> Function(double)? setPlaybackSpeed;
+  String voiceId;
+  String voiceName;
+  File? _voiceAvatarFile;
+  String? _voiceAvatarAsset;
+
+  File? get voiceAvatarFile => _voiceAvatarFile;
+  String? get voiceAvatarAsset =>
+      _voiceAvatarAsset ??
+      voicePortrait(_readerEngine?.modelId, selectedVoiceId)?.asset;
+
+  final String defaultVoiceId;
+  ReaderEngine? _readerEngine;
+  ReaderEngine? get readerEngine => _readerEngine;
+  final Future<void> Function(ReaderEngine)? loadReaderEngine;
+  bool _isSwitchingEngine = false;
+  bool get isSwitchingEngine => _isSwitchingEngine;
+
+  String get selectedVoiceId =>
+      voiceId.isNotEmpty ? voiceId : _readerEngine?.defaultVoiceId ?? defaultVoiceId;
+  String? get _synthesisVoiceId =>
+      selectedVoiceId.isEmpty || (_readerEngine == null && voiceId.isEmpty)
+          ? null
+          : selectedVoiceId;
+  String get voiceDisplayName {
+    final id = selectedVoiceId;
+    if (voiceName.isNotEmpty && voiceName != id) return voiceName;
+    return switch (_readerEngine) {
+      ReaderEngine.kokoro => kokoroVoiceNames[id] ?? id,
+      ReaderEngine.supertonic => supertonicVoiceNames[id] ?? id,
+      ReaderEngine.vieneu ||
+      ReaderEngine.nano when id == 'ngoc_huyen' => 'Ngọc Huyền',
+      _ => id,
+    };
+  }
+
+  Future<void> Function(double)? get _localSpeed =>
+      _readerEngine == null || _readerEngine!.isVieNeu
+          ? setPlaybackSpeed
+          : null;
+  double get _synthesisSpeed => _localSpeed == null ? speed : 1.0;
+  // Supertonic detects the language of each section from its text.
+  String? get _language => _readerEngine == ReaderEngine.supertonic
+      ? null
+      : _readerEngine?.languageFor(selectedVoiceId) ?? 'vi';
+  List<SectionState> _sections = const [];
+  List<HistoryItem> _history = const [];
+  int _activeIndex = -1;
+  bool _isPlaying = false;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  String _message = '';
+
+  int get documentSectionCount => _documentSectionCount;
+  bool get hasDocumentForPlayer =>
+      _activeIndex >= 0 && _activeIndex < _documentSectionCount;
+  String? get playerTitle => playbackTitle ??
+      (hasDocumentForPlayer ? _mediaTitle(title, text) : null);
+  List<SectionState> get sections => List.unmodifiable(_sections);
+  List<HistoryItem> get history => List.unmodifiable(_history);
+  int get activeIndex => _activeIndex;
+  bool get isPlaying => _isPlaying;
+  bool get isPreparing => _isPreparing;
+  String? get playbackTitle => _standaloneTitle ??
+      (_isPreparing || _sectionStarts.isNotEmpty
+          ? _mediaTitle(title, _sections.first.text)
+          : null);
+  double get playbackRate => _localSpeed == null ? 1.0 : speed;
+
+  static String _mediaTitle(String title, String text) {
+    final label = title.trim().isEmpty ? text.trim() : title.trim();
+    if (label.isEmpty) return appName;
+    return String.fromCharCodes(label.runes.take(120));
+  }
+  bool get isBuffering =>
+      _isPreparing &&
+      _isPlaying &&
+      _requestedStartIndex != null &&
+      !_hasPlaybackBuffer(_requestedStartIndex!);
+
+  ({int ready, int target})? get playbackBufferProgress {
+    if (!isBuffering) return null;
+    final index = _requestedStartIndex!;
+    final target = _bufferTarget(index);
+    final ready = math.max(0, math.min(_sectionStarts.length - index, target));
+    return (ready: ready, target: target);
+  }
+
+  Duration get position {
+    if (_sectionStarts.isEmpty) return _position;
+    final start = _sectionStarts[_activeIndex];
+    final end = _activeIndex + 1 < _sectionStarts.length
+        ? _sectionStarts[_activeIndex + 1]
+        : _duration;
+    final position = start + _position;
+    return position > end ? end : position;
+  }
+  Duration get duration => _duration;
+  String get message => _message;
+  SectionState? get active =>
+      _activeIndex >= 0 && _activeIndex < _sections.length
+          ? _sections[_activeIndex]
+          : null;
+
+  void setDocument(
+    String title,
+    String text, {
+    DocumentPart? part,
+    List<DocumentPart>? documentParts,
+  }) {
+    unawaited(_cancelPlayback());
+    _documentParts =
+        documentParts ??
+        (this.text == text && _documentParts.contains(part)
+            ? _documentParts
+            : const []);
+    this.title = title;
+    this.text = text;
+    _documentPart = part;
+    _sections = _splitCurrentDocument();
+    _documentSectionCount = _sections.length;
+    _activeIndex = _sections.isEmpty ? -1 : 0;
+    _isPlaying = false;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    _message = '';
+    notifyListeners();
+    unawaited(_restoreGeneratedSections());
+  }
+
+  DocumentPart? get nextDocumentPart {
+    final current = _documentPart;
+    if (current == null) return null;
+    final index = _documentParts.indexOf(current);
+    if (index < 0 || index + 1 >= _documentParts.length) return null;
+    return _documentParts[index + 1];
+  }
+
+  bool _advanceDocumentPart() {
+    final next = nextDocumentPart;
+    if (next == null) return false;
+
+    if (_isPreparing) _audioCacheRevision++;
+    _documentPart = next;
+    _sections = _splitCurrentDocument();
+    _documentSectionCount = _sections.length;
+    unawaited(_prepareDocument(0, saveToHistory: false));
+    return true;
+  }
+
+  List<SectionState> _splitCurrentDocument() {
+    final part = _documentPart;
+    return splitDocument(
+      part == null ? text : text.substring(part.start, part.end),
+    );
+  }
+
+  static final _paragraphBreak = RegExp(r'\n(?:[^\S\n]*\n)+');
+  static final _punctuationSpace = RegExp(r'[^\S\n]+(?=[,.!?…;:])');
+  static final _sentenceEnd = RegExp(r'''([.!?…]+)(["'”’»\)\]]*)\s+''');
+  static final _titleBeforeName = RegExp(
+    r'\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Gen|Col|Capt|Lt)$',
+    caseSensitive: false,
+  );
+  static final _initial = RegExp(r'\b[A-HJ-Z]$');
+  static final _lowercase = RegExp(r'\p{Ll}', unicode: true);
+  static final _abbreviation = RegExp(
+    r'\b(?:e\.g|i\.e|etc|Esq)$',
+    caseSensitive: false,
+  );
+
+  static Iterable<String> _sentences(String line) sync* {
+    final text = line.replaceAll(_punctuationSpace, '').trim();
+    var start = 0;
+    for (final match in _sentenceEnd.allMatches(text)) {
+      final suffix = match[2]!;
+      final before = text.substring(start, match.start);
+      final lowerFollows = _lowercase.matchAsPrefix(text, match.end) != null;
+      if (suffix.isEmpty &&
+          match[1] == '.' &&
+          (_titleBeforeName.hasMatch(before) ||
+              _initial.hasMatch(before) ||
+              lowerFollows && _abbreviation.hasMatch(before))) {
+        continue;
+      }
+      // A quoted question followed by a dialogue tag is one sentence.
+      if (suffix.isNotEmpty && lowerFollows) continue;
+      yield text.substring(start, match.end).trimRight();
+      start = match.end;
+    }
+    if (start < text.length) yield text.substring(start);
+  }
+
+  static List<SectionState> splitDocument(String text) {
+    final normalized = text.replaceAll(RegExp(r'\r\n?'), '\n');
+    final paragraphs = normalized.trim().split(_paragraphBreak);
+    return [
+      for (final (paragraph, content) in paragraphs.indexed)
+        for (final (line, sentence) in content
+            .split('\n')
+            .expand(_sentences)
+            .indexed)
+          SectionState(text: sentence, paragraph: paragraph + 1, line: line + 1),
+    ];
+  }
+
+  DocumentAudioProgress get documentAudioProgress =>
+      sectionAudioProgress(_sections.take(_documentSectionCount));
+
+  static DocumentAudioProgress sectionAudioProgress(
+    Iterable<SectionState> sections,
+  ) {
+    var finished = 0;
+    var total = 0;
+    for (final section in sections) {
+      total++;
+      if (_sectionReady(section)) finished++;
+    }
+    return (finished: finished, total: total);
+  }
+
+  DocumentAudioState? activeDocumentAudio(String title, String text) {
+    if (_documentPart != null || this.title != title || this.text != text) {
+      return null;
+    }
+    final sections = _sections.take(_documentSectionCount);
+    final state = documentAudioProgress.state;
+    if (state == DocumentAudioState.ready) {
+      return DocumentAudioState.ready;
+    }
+    if (sections.any((s) => s.state == 'generating')) {
+      return DocumentAudioState.generating;
+    }
+    if (_isPreparing) return DocumentAudioState.queued;
+    return state;
+  }
+
+  Object get documentAudioProfile => (
+    readerEngine,
+    _synthesisSpeed,
+    _synthesisVoiceId,
+    voiceName,
+    _language,
+    _audioCacheRevision,
+  );
+
+  Future<void> clearGeneratedAudio(Future<void> Function() clear) async {
+    if (_isClearingAudio || _isExporting) {
+      throw StateError('An audio operation is already in progress');
+    }
+    _isClearingAudio = true;
+    try {
+      final stopped = _cancelPlayback();
+      _sections = _splitCurrentDocument();
+      _documentSectionCount = _sections.length;
+      _activeIndex = _sections.isEmpty ? -1 : 0;
+      _position = Duration.zero;
+      _duration = Duration.zero;
+      _message = '';
+      notifyListeners();
+      await stopped;
+      await clear();
+    } finally {
+      _isClearingAudio = false;
+      _audioCacheRevision++;
+      notifyListeners();
+      unawaited(_restoreGeneratedSections());
+    }
+  }
+
+  Future<AudioAsset?> Function(String)? _cachedAudioLookup() {
+    final cache = synthesis;
+    if (cache is! CachedSynthesisClient) return null;
+    final speed = _synthesisSpeed;
+    final id = _synthesisVoiceId;
+    final name = voiceName.isEmpty ? null : voiceName;
+    final language = _language;
+    return (text) => cache.lookupCached(
+      text,
+      speed: speed,
+      voiceId: id,
+      voiceName: name,
+      language: language,
+    );
+  }
+
+  Future<DocumentAudioProgress> cachedDocumentAudioProgress(String text) async =>
+      sectionAudioProgress(await cachedPreviewSections(splitDocument(text)));
+
+  Future<List<SectionState>> cachedPreviewSections(
+    List<SectionState> sections,
+  ) async {
+    final lookup = _cachedAudioLookup();
+    if (lookup == null) return sections;
+    final resolved = <SectionState>[];
+    for (final section in sections) {
+      final asset = await lookup(section.text);
+      resolved.add(asset == null ? section : _readySection(section, asset));
+    }
+    return resolved;
+  }
+
+  /// A speed or voice change makes existing audio stale: the next play must
+  /// regenerate it with the new settings.
+  void _invalidateAudio() {
+    unawaited(_cancelPlayback());
+    _sections = _sections
+        .map((s) => s.copyWith(state: 'idle', audioPath: '', duration: 0))
+        .toList();
+    _activeIndex = _sections.isEmpty ? -1 : 0;
+    _isPlaying = false;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    notifyListeners();
+    unawaited(_restoreGeneratedSections());
+  }
+
+  Future<void> _restoreGeneratedSections() async {
+    if (_isClearingAudio) return;
+    final lookup = _cachedAudioLookup();
+    if (lookup == null) return;
+    final sections = _sections;
+    var changed = false;
+    for (var index = 0; index < _documentSectionCount; index++) {
+      final section = sections[index];
+      if (section.state != 'idle') continue;
+      final asset = await lookup(section.text);
+      if (!identical(sections, _sections)) return;
+      if (asset != null && identical(sections[index], section)) {
+        sections[index] = _readySection(section, asset);
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
+  SectionState _readySection(SectionState section, AudioAsset asset) =>
+      section.copyWith(
+        state: 'ready',
+        audioPath: asset.localPath,
+        duration: asset.duration,
+      );
+
+  void setSpeed(double value) {
+    if (speed == value) return;
+    speed = value;
+    final applySpeed = _localSpeed;
+    if (applySpeed == null) {
+      _invalidateAudio();
+    } else {
+      unawaited(applySpeed(value));
+      if (_paragraphPauseSeconds != 0) {
+        _rebuildParagraphPlaylist();
+      } else {
+        notifyListeners();
+      }
+    }
+  }
+
+  void setParagraphPause(int seconds) {
+    if (!paragraphPauseOptions.contains(seconds) ||
+        _paragraphPauseSeconds == seconds) {
+      return;
+    }
+    _paragraphPauseSeconds = seconds;
+    _rebuildParagraphPlaylist();
+  }
+
+  void _rebuildParagraphPlaylist() {
+    if ((!_isPreparing && _sectionStarts.isEmpty) ||
+        _sections.first.paragraph == _sections[_documentSectionCount - 1].paragraph) {
+      notifyListeners();
+      return;
+    }
+    final resumeAt = _isPlaying ? _activeIndex : null;
+    final stopped = stop();
+    final request = _playRequest;
+    if (resumeAt == null) return;
+    unawaited(stopped.then((_) async {
+      if (request == _playRequest) await playDocument(startAt: resumeAt);
+    }));
+  }
+
+  Future<void> switchReaderEngine(ReaderEngine engine, {bool force = false}) async {
+    final load = loadReaderEngine;
+    if (load == null || (!force && _readerEngine == engine) || _isSwitchingEngine) return;
+    await _changeReaderEngine(engine, () => load(engine));
+  }
+
+  Future<void> clearReaderEngine(Future<void> Function() clear) =>
+      _changeReaderEngine(null, clear);
+
+  Future<void> _changeReaderEngine(
+    ReaderEngine? engine,
+    Future<void> Function() change,
+  ) async {
+    _isSwitchingEngine = true;
+    _cancelTurboTransport?.call();
+    notifyListeners();
+    try {
+      await change();
+      _readerEngine = engine;
+      voiceId = '';
+      voiceName = engine?.isVieNeu == true ? 'Ngọc Huyền' : '';
+      _voiceAvatarFile = null;
+      _voiceAvatarAsset = null;
+      _message = '';
+      _invalidateAudio();
+      await setPlaybackSpeed?.call(_localSpeed == null ? 1.0 : speed);
+    } finally {
+      _isSwitchingEngine = false;
+      notifyListeners();
+    }
+  }
+
+  void setVoice({
+    required String id,
+    required String name,
+    File? avatarFile,
+    String? avatarAsset,
+  }) {
+    final voiceChanged = voiceId != id || voiceName != name;
+    if (!voiceChanged &&
+        _voiceAvatarFile?.path == avatarFile?.path &&
+        _voiceAvatarAsset == avatarAsset) {
+      return;
+    }
+    voiceId = id;
+    voiceName = name;
+    _voiceAvatarFile = avatarFile;
+    _voiceAvatarAsset = avatarAsset;
+    if (voiceChanged) {
+      _invalidateAudio();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> generateSection(int index) =>
+      _generateSection(index, select: true);
+
+  Future<void> _generateSection(int index, {required bool select}) async {
+    if (_isClearingAudio ||
+        _isSwitchingEngine ||
+        index < 0 ||
+        index >= _sections.length) {
+      return;
+    }
+    final sections = _sections;
+    final current = sections[index];
+    if (current.state == 'ready' && current.audioPath.isNotEmpty) return;
+    _sections[index] = current.copyWith(state: 'generating');
+    notifyListeners();
+    try {
+      final asset = await synthesis.generate(
+        current.text,
+        speed: _synthesisSpeed,
+        voiceId: _synthesisVoiceId,
+        voiceName: voiceName.isEmpty ? null : voiceName,
+        language: _language,
+      );
+      if (!identical(sections, _sections)) return;
+      sections[index] = _readySection(current, asset);
+      if (select && _sectionStarts.isEmpty && !_isPreparing) {
+        _activeIndex = index;
+        _duration = Duration(milliseconds: (asset.duration * 1000).round());
+      }
+      _message = '';
+    } catch (e) {
+      if (!identical(sections, _sections)) return;
+      sections[index] = current.copyWith(state: 'error');
+      _message = '$e';
+    }
+    notifyListeners();
+  }
+
+  Future<void> generateAll() async {
+    for (var i = 0; !_isClearingAudio && i < _sections.length; i++) {
+      await generateSection(i);
+    }
+  }
+
+  Future<void> _cancelPlayback() async {
+    _playRequest++;
+    final hadPlayback = playbackTitle != null;
+    if (_documentPart != null && _isPreparing) _audioCacheRevision++;
+    _sectionStarts = const [];
+    _standaloneTitle = null;
+    _requestedStartIndex = null;
+    _bufferPause = null;
+    _requestedStartOffset = Duration.zero;
+    _cancelTurboTransport?.call();
+    _cancelTurboTransport = null;
+    _isPreparing = false;
+    _isPlaying = false;
+    if (hadPlayback) await audio.stop();
+  }
+
+  Future<void> stop() async {
+    final stopped = _cancelPlayback();
+    if (_activeIndex >= 0 && _activeIndex < _documentSectionCount) {
+      _activeIndex = 0;
+    }
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    notifyListeners();
+    await stopped;
+  }
+
+  Future<void> playDocument({int startAt = 0}) async {
+    if (_isClearingAudio ||
+        _isSwitchingEngine ||
+        startAt < 0 ||
+        startAt >= _documentSectionCount) {
+      return;
+    }
+    if (!_isPreparing && _sectionStarts.length < _documentSectionCount) {
+      await _prepareDocument(startAt);
+      return;
+    }
+    if (startAt >= _sectionStarts.length) {
+      _requestStart(startAt);
+      _isPlaying = true;
+      if (_sectionStarts.isNotEmpty) await audio.pause();
+    } else {
+      final needsResume = !_isPlaying && _requestedStartIndex == null;
+      _isPlaying = true;
+      await seek(_sectionStarts[startAt]);
+      if (needsResume && _isPlaying && _requestedStartIndex == null) {
+        await audio.resume();
+      }
+    }
+    notifyListeners();
+  }
+
+  Stream<int> _prepareSections(int request) async* {
+    final client = synthesis;
+    for (var index = 0; index < _documentSectionCount; index++) {
+      if (request != _playRequest || _isSwitchingEngine) return;
+      final sections = _sections;
+      final section = sections[index];
+      if (!_usesTurboStream ||
+          client is! TurboStreamingSynthesisClient ||
+          section.state == 'ready') {
+        await _generateSection(index, select: false);
+        if (request != _playRequest || sections[index].state != 'ready') return;
+        yield index;
+        continue;
+      }
+
+      final generating = section.copyWith(state: 'generating');
+      sections[index] = generating;
+      notifyListeners();
+      final stream = client.streamTurboSection(
+        section.text,
+        voiceId: _synthesisVoiceId,
+        voiceName: voiceName.isEmpty ? null : voiceName,
+      );
+      _cancelTurboTransport = stream.cancel;
+      try {
+        final asset = await stream.audio;
+        if (request != _playRequest || _isSwitchingEngine) return;
+        sections[index] = _readySection(generating, asset);
+        yield index;
+      } catch (_) {
+        if (request == _playRequest && !_isSwitchingEngine) {
+          sections[index] = generating.copyWith(state: 'error');
+        }
+        rethrow;
+      } finally {
+        if (identical(_cancelTurboTransport, stream.cancel)) {
+          _cancelTurboTransport = null;
+        }
+        if (identical(sections[index], generating)) {
+          sections[index] = generating.copyWith(state: 'idle');
+        }
+      }
+    }
+  }
+
+  Future<void> _prepareDocument(int startAt, {bool saveToHistory = true}) async {
+    final request = ++_playRequest;
+    final hadPlayback = _standaloneTitle != null || _sectionStarts.isNotEmpty;
+    _standaloneTitle = null;
+    _isPreparing = true;
+    _isPlaying = true;
+    _requestStart(startAt);
+    _activeIndex = startAt;
+    _sectionStarts = const [];
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    _message = '';
+    notifyListeners();
+
+    try {
+      final savedTitle = title;
+      final savedText = text;
+      if (hadPlayback) await audio.stop();
+      if (request != _playRequest) return;
+      if (saveToHistory) {
+        try {
+          await saveDocument(savedTitle, savedText);
+        } catch (e) {
+          debugPrint('Saving reading history failed: $e');
+        }
+      }
+      final starts = <Duration>[];
+      final playlist = <PlaylistSection>[];
+      // The player rate also stretches silence, so compensate for it here.
+      final pause = Duration(
+        milliseconds: (_paragraphPauseSeconds * 1000 * playbackRate).round(),
+      );
+      var total = Duration.zero;
+      await for (final index in _prepareSections(request)) {
+        if (request != _playRequest || _isSwitchingEngine) return;
+        final section = _sections[index];
+        final start = total;
+        final speechDuration = Duration(
+          milliseconds: (section.duration * 1000).round(),
+        );
+        final next = index + 1;
+        final pauseAfter =
+            next < _documentSectionCount &&
+                _sections[next].paragraph != section.paragraph
+            ? pause
+            : Duration.zero;
+        final clip = PlaylistSection(
+          section.audioPath,
+          speechDuration,
+          pauseAfter,
+        );
+        total += speechDuration + pauseAfter;
+
+        if (_sectionStarts.isEmpty) {
+          starts.add(start);
+          playlist.add(clip);
+          final target = _requestedStartIndex!;
+          if (target > index) continue;
+          _sectionStarts = starts;
+          _duration = total;
+          _activeIndex = target;
+          final startPlaying = _isPlaying && _hasPlaybackBuffer(target);
+          if (startPlaying) _requestedStartIndex = null;
+          await audio.playPlaylist(
+            playlist,
+            startIndex: target,
+            startPlaying: startPlaying,
+          );
+          if (request != _playRequest) return;
+        } else {
+          await audio.appendToPlaylist(clip);
+          if (request != _playRequest) return;
+          starts.add(start);
+        }
+
+        _duration = total;
+        await _startRequestedSection();
+        if (request != _playRequest) return;
+        notifyListeners();
+      }
+      _isPreparing = false;
+      await _startRequestedSection();
+    } catch (e) {
+      if (request == _playRequest) _message = '$e';
+    } finally {
+      if (request == _playRequest) {
+        _isPreparing = false;
+        if (_documentPart != null) _audioCacheRevision++;
+        if (_sectionStarts.isEmpty ||
+            _requestedStartIndex != null && _isPlaying) {
+          _requestedStartIndex = null;
+          _isPlaying = false;
+          await audio.pause();
+        }
+        if (request == _playRequest) notifyListeners();
+      }
+    }
+  }
+
+  int _bufferTarget(int index) =>
+      math.min(_bufferSize, _documentSectionCount - index);
+
+  bool _hasPlaybackBuffer(int index) =>
+      index >= 0 &&
+      index < _sectionStarts.length &&
+      _sectionStarts.length - index >= _bufferTarget(index);
+
+  void _requestStart(int index, [Duration offset = Duration.zero]) {
+    _requestedStartIndex = index;
+    _requestedStartOffset = offset;
+  }
+
+  void _bufferChanged() {
+    unawaited(_startRequestedSection());
+    notifyListeners();
+  }
+
+  Future<void> _startRequestedSection() async {
+    final index = _requestedStartIndex;
+    if (!_isPlaying || index == null || !_hasPlaybackBuffer(index)) return;
+    await seek(_sectionStarts[index] + _requestedStartOffset);
+  }
+
+  Future<void> selectSection(int index) => index < _documentSectionCount
+      ? playDocument(startAt: index)
+      : playSection(index);
+
+  Future<void> playSection(int index) async {
+    if (_isClearingAudio || index < 0 || index >= _sections.length) return;
+    final stopped = _cancelPlayback();
+    final request = _playRequest;
+    await stopped;
+    if (request != _playRequest) return;
+    await generateSection(index);
+    if (request != _playRequest || index >= _sections.length) return;
+    final section = _sections[index];
+    if (section.state != 'ready' || section.audioPath.isEmpty) return;
+    _activeIndex = index;
+    _duration = Duration(milliseconds: (section.duration * 1000).round());
+    _position = Duration.zero;
+    await _playStandalone(
+      section.audioPath, _mediaTitle(title, section.text), request,
+    );
+  }
+
+  Future<void> _playStandalone(String path, String title, int request) async {
+    _standaloneTitle = title;
+    try {
+      await audio.play(path);
+      if (request != _playRequest) return;
+      final loadedDuration = await audio.duration();
+      if (request != _playRequest) return;
+      if (loadedDuration > Duration.zero) _duration = loadedDuration;
+      _isPlaying = true;
+    } catch (error) {
+      if (request != _playRequest) return;
+      _standaloneTitle = null;
+      _message = '$error';
+    }
+    notifyListeners();
+  }
+
+  Future<void> toggle() => _isPlaying ? pause() : resume();
+
+  Future<void> pause() async {
+    if (!_isPlaying) return;
+    _isPlaying = false;
+    notifyListeners();
+    if (_sectionStarts.isNotEmpty || _standaloneTitle != null) {
+      await audio.pause();
+    }
+  }
+
+  Future<void> resume() async {
+    if (_isPlaying || _isSwitchingEngine) return;
+    if (playbackTitle == null) {
+      if (_activeIndex >= 0 && _activeIndex < _documentSectionCount) {
+        await playDocument(startAt: _activeIndex);
+      } else if (active?.audioPath.isNotEmpty ?? false) {
+        await playSection(_activeIndex);
+      } else {
+        _message = 'Chưa có âm thanh để phát';
+        notifyListeners();
+      }
+      return;
+    }
+
+    final target = _requestedStartIndex ?? _activeIndex;
+    if (!_isPreparing &&
+        _sectionStarts.isNotEmpty &&
+        !_hasPlaybackBuffer(target)) {
+      await playDocument(startAt: target);
+      return;
+    }
+
+    final request = _playRequest;
+    _isPlaying = true;
+    if (_requestedStartIndex != null) {
+      await _startRequestedSection();
+    } else {
+      if (_duration > Duration.zero && position >= _duration) {
+        await seek(Duration.zero);
+      }
+      if (request != _playRequest || !_isPlaying) return;
+      await audio.resume();
+    }
+    if (request == _playRequest) notifyListeners();
+  }
+
+  Future<void> next() async {
+    if ((_isPreparing && _sectionStarts.isEmpty) || _sections.isEmpty) return;
+    final count = _sectionStarts.isEmpty ? _sections.length : _sectionStarts.length;
+    final index = (_activeIndex + 1) % count;
+    await (_sectionStarts.isEmpty
+        ? selectSection(index)
+        : seek(_sectionStarts[index]));
+  }
+
+  Future<void> previous() async {
+    if ((_isPreparing && _sectionStarts.isEmpty) || _sections.isEmpty) return;
+    final count = _sectionStarts.isEmpty ? _sections.length : _sectionStarts.length;
+    final index = _activeIndex <= 0 ? count - 1 : _activeIndex - 1;
+    await (_sectionStarts.isEmpty
+        ? selectSection(index)
+        : seek(_sectionStarts[index]));
+  }
+
+  Future<void> seek(Duration to) async {
+    if (_isPreparing && _sectionStarts.isEmpty) return;
+    final request = _playRequest;
+    final clamped = to < Duration.zero
+        ? Duration.zero
+        : to > _duration
+        ? _duration
+        : to;
+    final index = _sectionStarts.lastIndexWhere((start) => start <= clamped);
+    if (index >= 0 && !_hasPlaybackBuffer(index)) {
+      _requestStart(index, clamped - _sectionStarts[index]);
+      if (_isPlaying) _bufferPause ??= audio.pause();
+      notifyListeners();
+      return;
+    }
+
+    final resume = _requestedStartIndex != null && _isPlaying;
+    _requestedStartIndex = null;
+    final pause = _bufferPause;
+    if (pause != null) {
+      await pause;
+      if (request != _playRequest) return;
+      if (identical(pause, _bufferPause)) _bufferPause = null;
+    }
+    if (_sectionStarts.isEmpty) {
+      _position = clamped;
+      await audio.seek(clamped);
+    } else {
+      final withinSection = clamped - _sectionStarts[index];
+      _activeIndex = index;
+      _position = withinSection;
+      await audio.seekInPlaylist(index, withinSection);
+    }
+    if (request != _playRequest) return;
+    if (resume && _isPlaying && _requestedStartIndex == null) {
+      await audio.resume();
+    }
+    if (request == _playRequest) notifyListeners();
+  }
+
+  Future<void> saveDocument(
+    String title,
+    String text, {
+    ({String title, String text})? previous,
+  }) => _historyStore.saveDocument(title: title, text: text, previous: previous);
+
+  Future<void> refreshHistory() async {
+    try {
+      _history = await _historyStore.list();
+      _message = '';
+    } catch (e) {
+      _message = '$e';
+    }
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    try {
+      await _historyStore.clear();
+      await refreshHistory();
+    } catch (e) {
+      _message = '$e';
+      notifyListeners();
+    }
+  }
+
+  void restoreHistory(HistoryItem item) => setDocument(item.title, item.text);
+
+  Future<void> playHistory(HistoryItem item) async {
+    if (_isClearingAudio) return;
+    final stopped = _cancelPlayback();
+    final request = _playRequest;
+    try {
+      await stopped;
+      if (request != _playRequest) return;
+      final path = await synthesis.fetchAudio(item.audioUrl);
+      if (request != _playRequest) return;
+      _sections = [
+        ..._sections,
+        SectionState(
+          text: item.text,
+          state: 'ready',
+          audioPath: path,
+          duration: item.duration,
+        ),
+      ];
+      _activeIndex = _sections.length - 1;
+      _duration = Duration(milliseconds: (item.duration * 1000).round());
+      _position = Duration.zero;
+      _message = '';
+      await _playStandalone(path, _mediaTitle(item.title, item.text), request);
+    } catch (e) {
+      if (request != _playRequest) return;
+      _message = '$e';
+      notifyListeners();
+    }
+  }
+
+  bool _isExporting = false;
+  bool get isExporting => _isExporting;
+  bool get canExport {
+    if (_isExporting || _isSwitchingEngine) return false;
+    if (!hasDocumentForPlayer) {
+      return playbackTitle != null && (active?.audioPath.isNotEmpty ?? false);
+    }
+    return !_isPreparing && sectionsReady(_sections.take(_documentSectionCount));
+  }
+
+  static bool sectionsReady(Iterable<SectionState> sections) =>
+      sections.isNotEmpty && sections.every(_sectionReady);
+
+  static bool _sectionReady(SectionState section) =>
+      section.state == 'ready' && section.audioPath.isNotEmpty;
+
+  bool get canExportParagraphs =>
+      _activeIndex < _documentSectionCount &&
+      _documentSectionCount > 0 &&
+      _sections[_documentSectionCount - 1].paragraph > _sections.first.paragraph;
+
+  Future<bool> exportAudio({
+    required bool separate,
+    required AudioExportDestination destination,
+  }) async {
+    if (!canExport) return false;
+    if (_activeIndex >= _documentSectionCount) {
+      return _export((
+        title: playbackTitle!,
+        paragraphs: const [],
+        recording: active!.audioPath,
+        rate: playbackRate,
+        pauseSeconds: 0,
+        separate: false,
+        destination: destination,
+      ));
+    }
+    return exportDocument(
+      title: playerTitle!,
+      sections: _sections.take(_documentSectionCount),
+      separate: separate,
+      destination: destination,
+    );
+  }
+
+  Future<bool> exportDocument({
+    required String title,
+    required Iterable<SectionState> sections,
+    required bool separate,
+    required AudioExportDestination destination,
+  }) async {
+    if (_isClearingAudio ||
+        _isExporting ||
+        _isSwitchingEngine ||
+        !sectionsReady(sections)) {
+      return false;
+    }
+    final paragraphs = <List<String>>[];
+    for (final section in sections) {
+      if (paragraphs.isEmpty || section.line == 1) paragraphs.add([]);
+      paragraphs.last.add(section.audioPath);
+    }
+    return _export((
+      title: title,
+      paragraphs: paragraphs,
+      recording: null,
+      rate: playbackRate,
+      pauseSeconds: paragraphPauseSeconds,
+      separate: separate && paragraphs.length > 1,
+      destination: destination,
+    ));
+  }
+
+  Future<bool> _export(AudioExportRequest request) async {
+    _isExporting = true;
+    notifyListeners();
+    try {
+      return await actions.export(request);
+    } finally {
+      _isExporting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> share() => _withAudio('Chưa có âm thanh để chia sẻ', actions.share);
+  Future<void> save() => _withAudio('Chưa có âm thanh để lưu', actions.save);
+
+  Future<void> _withAudio(
+    String emptyMessage,
+    Future<void> Function(String path) action,
+  ) async {
+    final path = active?.audioPath ?? '';
+    if (path.isEmpty) {
+      _message = emptyMessage;
+      notifyListeners();
+      return;
+    }
+    await action(path);
+    _message = '';
+    notifyListeners();
+  }
+}
