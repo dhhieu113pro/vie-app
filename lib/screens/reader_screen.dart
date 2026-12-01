@@ -14,6 +14,7 @@ import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 /// Document reading and full-text editing.
 class ReaderScreen extends StatefulWidget {
@@ -388,6 +389,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 }
               },
             ),
+          const VieLogo(),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               _editing

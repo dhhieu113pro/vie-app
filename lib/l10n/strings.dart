@@ -389,7 +389,7 @@ const Map<String, String> _enStrings = {
   'privacyPolicy': 'Privacy policy',
   'privacyOfflineTitle': 'Offline reading',
   'privacyOffline':
-      'This policy covers the standard Vie - AI Voices app. After you install a reading engine, Vie can turn typed, pasted, and imported text into speech and play it without an internet connection. Document text and the audio generated from it stay on your device during synthesis. You can read and listen without creating an account.',
+      'This policy covers the standard $appTitle app. After you install a reading engine, Vie can turn typed, pasted, and imported text into speech and play it without an internet connection. Document text and the audio generated from it stay on your device during synthesis. You can read and listen without creating an account.',
   'privacyLocalTitle': 'Information kept on your device',
   'privacyLocal':
       'Vie stores your library, reading progress, preferences, selected voices, installed models, and generated audio in app storage. When you import a file or paste text, Vie reads the file or text you choose. On platforms where custom voice creation is available, the samples you choose and the resulting voice profile are processed locally.',
@@ -401,10 +401,10 @@ const Map<String, String> _enStrings = {
       'If you export audio or use the system share sheet, Vie sends a copy to the location or app you choose. That destination may keep or upload the copy according to its own settings and policies. Your operating system may also back up or transfer eligible app data according to your device settings.',
   'privacyDeletionTitle': 'Retention and deletion',
   'privacyDeletion':
-      'Vie keeps saved documents and preferences in app storage until you delete them or clear the app’s data. Delete individual documents in the library and remove generated audio in Settings, under Storage. Clearing app data or removing the app normally removes its local data. Copies you export or back up are managed separately by their destination or backup provider.',
+      'Vie keeps saved documents and preferences in app storage until you delete them or clear the app’s data. Delete individual documents in the library. Remove generated audio and downloaded engines in Settings, under Storage. Clearing app data or removing the app normally removes its local data. Copies you export or back up are managed separately by their destination or backup provider.',
   'privacyContactTitle': 'Privacy questions and updates',
   'privacyContact':
-      'Use the developer contact in the Vie - AI Voices listing on Google Play for questions about this policy or how Vie handles data. Review this page when you update Vie for the policy that applies to your version.',
+      'Use the developer contact in the $appTitle listing on Google Play for questions about this policy or how Vie handles data. Review this page when you update Vie for the policy that applies to your version.',
   'privacyEngineDownloads': 'Download engine assets',
   'privacyEngineCatalog': 'Engine asset catalog',
   'privacyLinkFailed': 'Could not open the engine download link.',
@@ -684,7 +684,7 @@ const Map<String, String> _viStrings = {
   'privacyPolicy': 'Chính sách quyền riêng tư',
   'privacyOfflineTitle': 'Đọc ngoại tuyến',
   'privacyOffline':
-      'Chính sách này áp dụng cho bản tiêu chuẩn của Vie - AI Voices. Sau khi cài đặt bộ đọc, bạn có thể dùng Vie để chuyển văn bản đã nhập, dán hoặc nhập từ tệp thành giọng nói và nghe khi không có mạng. Văn bản và âm thanh được tạo vẫn ở trên thiết bị trong quá trình tổng hợp. Bạn có thể đọc và nghe mà không cần tạo tài khoản.',
+      'Chính sách này áp dụng cho bản tiêu chuẩn của $appTitle. Sau khi cài đặt bộ đọc, bạn có thể dùng Vie để chuyển văn bản đã nhập, dán hoặc nhập từ tệp thành giọng nói và nghe khi không có mạng. Văn bản và âm thanh được tạo vẫn ở trên thiết bị trong quá trình tổng hợp. Bạn có thể đọc và nghe mà không cần tạo tài khoản.',
   'privacyLocalTitle': 'Thông tin lưu trên thiết bị',
   'privacyLocal':
       'Vie lưu thư viện, tiến độ đọc, tùy chọn, giọng đã chọn, mô hình đã cài đặt và âm thanh đã tạo trong bộ nhớ ứng dụng. Khi bạn nhập tệp hoặc dán văn bản, Vie đọc tệp hoặc nội dung bạn chọn. Trên các nền tảng có hỗ trợ tạo giọng riêng, mẫu giọng bạn chọn và hồ sơ giọng tạo ra được xử lý trên thiết bị.',
@@ -696,10 +696,10 @@ const Map<String, String> _viStrings = {
       'Khi bạn xuất âm thanh hoặc dùng tính năng chia sẻ của hệ thống, Vie gửi một bản sao đến vị trí hoặc ứng dụng bạn chọn. Nơi nhận có thể lưu hoặc tải bản sao lên mạng theo tùy chọn và chính sách của họ. Hệ điều hành cũng có thể sao lưu hoặc chuyển dữ liệu ứng dụng đủ điều kiện theo cài đặt thiết bị.',
   'privacyDeletionTitle': 'Lưu giữ và xóa dữ liệu',
   'privacyDeletion':
-      'Vie giữ tài liệu đã lưu và tùy chọn trong bộ nhớ ứng dụng cho đến khi bạn xóa chúng hoặc xóa dữ liệu ứng dụng. Bạn có thể xóa từng tài liệu trong thư viện và xóa âm thanh đã tạo trong phần Bộ nhớ của Cài đặt. Việc xóa dữ liệu hoặc gỡ ứng dụng thường sẽ xóa dữ liệu được lưu trên thiết bị. Bản sao đã xuất hoặc sao lưu do nơi lưu hoặc dịch vụ sao lưu quản lý riêng.',
+      'Vie giữ tài liệu đã lưu và tùy chọn trong bộ nhớ ứng dụng cho đến khi bạn xóa chúng hoặc xóa dữ liệu ứng dụng. Bạn có thể xóa từng tài liệu trong thư viện. Bạn có thể xóa âm thanh đã tạo và bộ đọc đã tải trong phần Bộ nhớ của Cài đặt. Việc xóa dữ liệu hoặc gỡ ứng dụng thường sẽ xóa dữ liệu được lưu trên thiết bị. Bản sao đã xuất hoặc sao lưu do nơi lưu hoặc dịch vụ sao lưu quản lý riêng.',
   'privacyContactTitle': 'Liên hệ và cập nhật chính sách',
   'privacyContact':
-      'Nếu có câu hỏi về chính sách hoặc cách Vie xử lý dữ liệu, hãy dùng thông tin liên hệ của nhà phát triển trong trang Vie - AI Voices trên Google Play. Khi cập nhật Vie, bạn có thể xem lại trang này để biết chính sách áp dụng cho phiên bản đang dùng.',
+      'Nếu có câu hỏi về chính sách hoặc cách Vie xử lý dữ liệu, hãy dùng thông tin liên hệ của nhà phát triển trong trang $appTitle trên Google Play. Khi cập nhật Vie, bạn có thể xem lại trang này để biết chính sách áp dụng cho phiên bản đang dùng.',
   'privacyEngineDownloads': 'Tải tệp bộ đọc',
   'privacyEngineCatalog': 'Danh mục tệp bộ đọc',
   'privacyLinkFailed': 'Không thể mở liên kết tải bộ đọc.',

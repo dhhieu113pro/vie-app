@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../services/cit_playback.dart';
 import '../services/voice_clone.dart';
 import 'record_voice_screen.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class CreateVoiceScreen extends StatefulWidget {
   const CreateVoiceScreen({
@@ -109,7 +110,7 @@ class _CreateVoiceScreenState extends State<CreateVoiceScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(s.createVoiceTitle)),
+        appBar: AppBar(title: BrandedTitle(s.createVoiceTitle)),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),

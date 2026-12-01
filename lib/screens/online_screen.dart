@@ -9,6 +9,7 @@ import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/online_audio_player.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/theme/design_tokens.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 enum _View { loading, error, list, detail }
 
@@ -375,10 +376,8 @@ class _OnlineScreenState extends State<OnlineScreen> {
                   }),
                 ),
               Expanded(
-                child: Text(
+                child: BrandedTitle(
                   _view == _View.detail ? _selected!.title : s.tabSearch,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppType.headlineSm,
                 ),
               ),

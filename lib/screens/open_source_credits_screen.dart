@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vie_app/app_brand.dart';
 import 'package:vie_app/l10n/strings.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class OpenSourceCreditsScreen extends StatelessWidget {
   const OpenSourceCreditsScreen({super.key, required this.strings});
@@ -29,7 +30,7 @@ class OpenSourceCreditsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(strings.openSourceCredits)),
+    appBar: AppBar(title: BrandedTitle(strings.openSourceCredits)),
     body: SafeArea(
       top: false,
       child: ListView(
@@ -49,7 +50,11 @@ class OpenSourceCreditsScreen extends StatelessWidget {
             title: Text(strings.softwareLicenses),
             trailing: const Icon(Icons.chevron_right),
             onTap: () =>
-                showLicensePage(context: context, applicationName: appTitle),
+                showLicensePage(
+                  context: context,
+                  applicationName: appTitle,
+                  applicationIcon: const VieLogo(),
+                ),
           ),
         ],
       ),

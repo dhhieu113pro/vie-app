@@ -9,6 +9,7 @@ import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
@@ -302,18 +303,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         },
         child: Scaffold(
           appBar: AppBar(
-            title: Row(
-              children: [
-                Image.asset(
-                  appLogo,
-                  width: 30,
-                  height: 30,
-                  excludeFromSemantics: true,
-                ),
-                const SizedBox(width: 10),
-                const Text(appName),
-              ],
-            ),
+            title: const BrandedTitle(appTitle, logoSize: 30),
             centerTitle: false,
           ),
           body: SafeArea(

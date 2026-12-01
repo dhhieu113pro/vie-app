@@ -1,4 +1,4 @@
 const appName = 'Vie';
-const appTagline = 'AI Voices';
-const appTitle = '$appName - $appTagline';
+const appTagline = 'Offline AI Voice';
+const appTitle = '$appName. $appTagline';
 const appLogo = 'assets/brand/vie-logo.png';

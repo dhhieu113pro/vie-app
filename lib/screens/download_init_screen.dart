@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class DownloadInitScreen extends StatefulWidget {
   const DownloadInitScreen({
@@ -146,7 +147,7 @@ class _DownloadInitScreenState extends State<DownloadInitScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.downloadModel)),
+        appBar: AppBar(title: BrandedTitle(strings.downloadModel)),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),

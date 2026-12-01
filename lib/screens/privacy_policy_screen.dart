@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/engine_pack_download.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key, required this.strings});
@@ -30,7 +31,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(strings.privacyPolicy)),
+    appBar: AppBar(title: BrandedTitle(strings.privacyPolicy)),
     body: SafeArea(
       top: false,
       child: ListView(

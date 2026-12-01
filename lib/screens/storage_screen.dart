@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class StorageScreen extends StatefulWidget {
   const StorageScreen({
@@ -107,7 +108,7 @@ class _StorageScreenState extends State<StorageScreen> {
       canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(s.storageTitle),
+          title: BrandedTitle(s.storageTitle),
           actions: [
             IconButton(
               tooltip: s.refreshStorage,

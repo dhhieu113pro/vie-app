@@ -16,6 +16,7 @@ import 'package:vie_app/screens/voice_clone_screen.dart';
 import 'package:vie_app/screens/voice_list_screen.dart';
 import 'package:vie_app/screens/welcome_screen.dart';
 import 'package:vie_app/widgets/mini_player.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/cit_playback.dart';
@@ -54,6 +55,16 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme?.brightness, Brightness.light);
     expect(app.themeMode, ThemeMode.dark);
+  });
+
+  testWidgets('the Vie logo appears on each main tab', (tester) async {
+    await tester.pumpWidget(const App());
+    expect(find.byType(VieLogo).hitTestable(), findsOneWidget);
+    for (final label in tabLabels.skip(1)) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(VieLogo).hitTestable(), findsOneWidget, reason: label);
+    }
   });
 
   testWidgets('mini-player pauses, resumes and closes active playback',
@@ -385,7 +396,7 @@ void main() {
 
     final input = find.byKey(const Key('home-text'));
     final play = find.byKey(const Key('home-play'));
-    expect(find.text('Vie'), findsOneWidget);
+    expect(find.text('Vie. Offline AI Voice'), findsOneWidget);
     expect(
       find.image(const AssetImage('assets/brand/vie-logo.png')),
       findsOneWidget,

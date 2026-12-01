@@ -8,6 +8,7 @@ import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/voice_profiles.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
+import 'package:vie_app/widgets/vie_logo.dart';
 
 class VoiceListScreen extends StatefulWidget {
   const VoiceListScreen({
@@ -119,7 +120,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
           leading: widget.showBack
               ? BackButton(key: const Key('voice-list-back'))
               : null,
-          title: Text(strings.voicePicker),
+          title: BrandedTitle(strings.voicePicker),
           bottom: TabBar(
             tabs: [
               Tab(
