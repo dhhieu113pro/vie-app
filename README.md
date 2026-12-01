@@ -97,6 +97,70 @@ flutter build ios --release --no-codesign
 For installation on an iPhone, select a development team in Runner’s Signing &
 Capabilities in Xcode, then run `flutter run -d '<device-id>'`.
 
+### Install from Windows with WSL and xtool
+
+#### Set up a new Windows machine
+
+1. Install [Apple Devices](https://apps.microsoft.com/detail/9np83lwlpz9k)
+   from the Microsoft Store. Connect and unlock the iPhone, accept **Trust** if
+   prompted, and confirm that the iPhone appears in Apple Devices.
+2. Install [WSL 2](https://learn.microsoft.com/windows/wsl/install) with Ubuntu
+   24.04 or later. From Administrator PowerShell, run `wsl --install -d Ubuntu-24.04`
+   if you need Ubuntu. Restart if prompted, then open Ubuntu once to create your
+   Linux user.
+3. From the repository root in Ubuntu on WSL, install xtool and sign in to Apple
+   Developer Services when prompted. Vie comes from a macOS build, so you can
+   skip the Xcode download and Darwin SDK setup.
+
+   ```sh
+   bash scripts/setup-iphone-wsl.sh
+   ```
+
+4. From the repository root in Administrator PowerShell, set up the usbmux
+   relay. This uses your default WSL distribution. Add `-Distribution <name>`
+   if you use a different Ubuntu distribution.
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\setup-iphone-windows.ps1
+   ```
+
+5. From Ubuntu on WSL, verify Apple login and device pairing.
+
+   ```sh
+   bash scripts/check-iphone-wsl.sh
+   ```
+
+#### Download and install a build
+
+Download the `vie-app-ios-unsigned` artifact from a successful iOS job in the
+[mobile workflow](https://github.com/dhhieu113pro/vie-app/actions/workflows/mobile.yml).
+If using GitHub CLI, run this from the repository root in PowerShell and replace
+`RUN_ID` with the run number from the Actions URL.
+
+```powershell
+gh run download RUN_ID -n vie-app-ios-unsigned -D build/iphone
+```
+
+Install the downloaded build from Ubuntu on WSL.
+
+```sh
+bash scripts/install-iphone.sh build/iphone/vie-app-ios-unsigned.zip
+```
+
+If multiple iPhones are connected, pass the target UDID as the second argument.
+xtool signs the app for the selected iPhone and installs it. Enable Developer
+Mode and trust the developer profile if prompted when opening Vie.
+
+#### Troubleshoot a Windows install
+
+| Symptom | What to check |
+| --- | --- |
+| No iPhone in Apple Devices | Reconnect and unlock the phone, then accept Trust. If you previously attached it with `usbipd`, run `usbipd list` to find its bus ID and detach it with `usbipd detach --busid <id>`. |
+| Relay missing or `opTimeout` | Run `powershell -ExecutionPolicy Bypass -File .\scripts\setup-iphone-windows.ps1 -Check`. If the WSL gateway changed, rerun the setup from Administrator PowerShell, then rerun the WSL check. |
+| WSL check cannot reach your custom relay | Set `USBMUXD_SOCKET_ADDRESS` before running the WSL commands. They use the Windows gateway on NAT or `127.0.0.1:27015` in mirrored mode. |
+| Apple authentication fails | Run `PATH="$HOME/.local/bin:$PATH" xtool auth login` in WSL. For a provisioning 403, read the Apple error to see whether the team has reached a device or App ID limit. |
+| Installed but Vie will not open | Check **Settings › Privacy & Security › Developer Mode** and **Settings › General › VPN & Device Management** on the iPhone. |
+
 ### Use prebuilt iOS runtime files
 
 The public [Vie core workflow](https://github.com/dhhieu113pro/vie/actions/workflows/core.yml)
