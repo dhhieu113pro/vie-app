@@ -256,13 +256,17 @@ class PlaybackController extends ChangeNotifier {
       final next = _activeIndex + 1;
       final end = next < _sectionStarts.length ? _sectionStarts[next] : _duration;
       _position = end - _sectionStarts[_activeIndex];
-      if (_isPreparing || next < _sectionStarts.length) {
+      if (next < _sectionStarts.length ||
+          (_isPreparing && next < _documentSectionCount)) {
         if (_requestedStartIndex == null) _requestStart(next);
         if (!_hasPlaybackBuffer(_requestedStartIndex!)) {
           _bufferPause ??= audio.pause();
         }
         unawaited(_startRequestedSection());
       } else {
+        if (_isPlaying && next == _documentSectionCount && _advancePdfPage()) {
+          return;
+        }
         _isPlaying = false;
         unawaited(audio.pause());
       }
@@ -312,6 +316,7 @@ class PlaybackController extends ChangeNotifier {
   /// The document exactly as typed, so the reader can open it for editing.
   String text = '';
   DocumentPart? _documentPart;
+  List<DocumentPart> _pdfPages = const [];
   DocumentPart? get documentPart => _documentPart;
   double speed = 1.0;
   int _paragraphPauseSeconds = defaultParagraphPauseSeconds;
@@ -421,8 +426,15 @@ class PlaybackController extends ChangeNotifier {
           ? _sections[_activeIndex]
           : null;
 
-  void setDocument(String title, String text, {DocumentPart? part}) {
+  void setDocument(
+    String title,
+    String text, {
+    DocumentPart? part,
+    List<DocumentPart>? pdfPages,
+  }) {
     unawaited(_cancelPlayback());
+    _pdfPages = pdfPages ??
+        (this.text == text && _pdfPages.contains(part) ? _pdfPages : const []);
     this.title = title;
     this.text = text;
     _documentPart = part;
@@ -435,6 +447,20 @@ class PlaybackController extends ChangeNotifier {
     _message = '';
     notifyListeners();
     unawaited(_restoreGeneratedSections());
+  }
+
+  bool _advancePdfPage() {
+    final current = _documentPart;
+    if (current == null) return false;
+    final index = _pdfPages.indexOf(current);
+    if (index < 0 || index + 1 >= _pdfPages.length) return false;
+
+    if (_isPreparing) _audioCacheRevision++;
+    _documentPart = _pdfPages[index + 1];
+    _sections = _splitCurrentDocument();
+    _documentSectionCount = _sections.length;
+    unawaited(_prepareDocument(0, saveToHistory: false));
+    return true;
   }
 
   List<SectionState> _splitCurrentDocument() {
@@ -867,7 +893,7 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  Future<void> _prepareDocument(int startAt) async {
+  Future<void> _prepareDocument(int startAt, {bool saveToHistory = true}) async {
     final request = ++_playRequest;
     final hadPlayback = _standaloneTitle != null || _sectionStarts.isNotEmpty;
     _standaloneTitle = null;
@@ -885,10 +911,13 @@ class PlaybackController extends ChangeNotifier {
       final savedTitle = title;
       final savedText = text;
       if (hadPlayback) await audio.stop();
-      try {
-        await saveDocument(savedTitle, savedText);
-      } catch (e) {
-        debugPrint('Saving reading history failed: $e');
+      if (request != _playRequest) return;
+      if (saveToHistory) {
+        try {
+          await saveDocument(savedTitle, savedText);
+        } catch (e) {
+          debugPrint('Saving reading history failed: $e');
+        }
       }
       final starts = <Duration>[];
       final playlist = <PlaylistSection>[];

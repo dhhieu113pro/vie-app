@@ -189,7 +189,12 @@ class PlayerScreen extends StatelessWidget {
               return;
             }
           }
-          player.setDocument(book.title, book.text, part: part);
+          player.setDocument(
+            book.title,
+            book.text,
+            part: part,
+            pdfPages: isPdf ? book.parts : const [],
+          );
           if (play) await player.playDocument();
         },
         itemBuilder: (_) => [

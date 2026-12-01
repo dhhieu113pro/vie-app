@@ -131,6 +131,7 @@ Iterable<_ImportPart> _epubParts(List<int> bytes) sync* {
     ];
   }
 
+  final singleFile = readingOrder.length == 1;
   for (final (index, file) in readingOrder.indexed) {
     final document = html.parse(contents(file));
     final body = document.body!;
@@ -149,13 +150,48 @@ Iterable<_ImportPart> _epubParts(List<int> bytes) sync* {
         .toString()
         .split('\n')
         .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
-        .where((line) => line.isNotEmpty);
-    yield (
-      number: index + 1,
-      title: title.replaceAll(RegExp(r'\s+'), ' ').trim(),
-      text: paragraphs.join('\n\n'),
-    );
+        .where((line) => line.isNotEmpty)
+        .toList();
+    final label = title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final chapters = singleFile ? _numberedChapterStarts(paragraphs) : <int>[];
+    if (chapters.isEmpty) {
+      yield (number: index + 1, title: label, text: paragraphs.join('\n\n'));
+      continue;
+    }
+
+    final starts = [if (chapters.first > 0) 0, ...chapters, paragraphs.length];
+    for (var part = 0; part < starts.length - 1; part++) {
+      final start = starts[part];
+      final labelForPart = start == 0 && chapters.first > 0
+          ? (label.isEmpty ? 'Front matter' : label)
+          : paragraphs[start];
+      yield (
+        number: part + 1,
+        title: labelForPart,
+        text: paragraphs.sublist(start, starts[part + 1]).join('\n\n'),
+      );
+    }
   }
+}
+
+final _numberedChapter = RegExp(r'^Chapter ([0-9]+)$', caseSensitive: false);
+
+List<int> _numberedChapterStarts(List<String> paragraphs) {
+  final starts = <int>[];
+  for (final (index, paragraph) in paragraphs.indexed) {
+    final match = _numberedChapter.firstMatch(paragraph);
+    if (match == null) continue;
+    // Consecutive labels without intervening prose commonly form a contents list.
+    if (int.tryParse(match[1]!) != starts.length + 1 ||
+        (starts.isNotEmpty && index == starts.last + 1)) {
+      return const [];
+    }
+    starts.add(index);
+  }
+  if (starts.length < 2 || starts.last == paragraphs.length - 1) {
+    return const [];
+  }
+  return starts;
 }
 
 void _writeHtmlText(html.Node node, StringBuffer buffer) {
