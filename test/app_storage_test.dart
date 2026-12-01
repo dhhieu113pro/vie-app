@@ -40,6 +40,7 @@ void main() {
       expect(await partial.exists(), isFalse);
       expect(await shared.exists(), isTrue);
       expect(await nano.exists(), isTrue);
+      await partial.parent.create(recursive: true);
       await storage.deleteEngine(ReaderEngine.nano);
       expect(await shared.exists(), isFalse);
       expect(await kokoro.exists(), isTrue);

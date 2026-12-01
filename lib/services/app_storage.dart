@@ -54,19 +54,15 @@ class AppStorage {
           ? ReaderEngine.nano
           : ReaderEngine.vieneu;
       final otherFolder = _engineFolders[other]!;
-      final otherPaths = [
-        for (final root in _modelRoots) '$root/$otherFolder',
-        ..._downloadPaths(other),
-      ];
-      final otherTypes = await Future.wait(
-        otherPaths.map(
-          (path) => FileSystemEntity.type(path, followLinks: false),
-        ),
+      final otherInstalled = _modelRoots.any(
+        (root) => Directory('$root/$otherFolder').existsSync(),
       );
-      if (otherTypes.every((type) => type == FileSystemEntityType.notFound) &&
-          (engine == ReaderEngine.vieneu ||
-              await Future.wait(paths.map((path) => Directory(path).exists()))
-                  .then((found) => found.contains(true)))) {
+      final ownsShared =
+          engine == ReaderEngine.vieneu ||
+          paths.any((path) => Directory(path).existsSync());
+      if (ownsShared &&
+          !otherInstalled &&
+          await _sumSizes(_downloadPaths(other)) == 0) {
         for (final root in _modelRoots) {
           paths.addAll(['$root/moss_onnx', '$root/sea_g2p.bin']);
         }
