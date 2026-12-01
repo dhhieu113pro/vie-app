@@ -181,6 +181,33 @@ void main() {
     expect(audio.playlistSeeks.last, (3, Duration.zero));
   });
 
+  test('paragraph pause stays in effect when switching engines', () async {
+    final audio = FakeAudioSink();
+    final controller = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: audio,
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+      loadReaderEngine: (_) async {},
+      setPlaybackSpeed: (_) async {},
+    )..setDocument('Doc', 'First paragraph.\n\nSecond paragraph.');
+    addTearDown(controller.dispose);
+    controller.setParagraphPause(3);
+    controller.setSpeed(1.5);
+
+    for (final engine in ReaderEngine.values) {
+      await controller.switchReaderEngine(engine);
+      await controller.playDocument();
+      expect(controller.paragraphPauseSeconds, 3, reason: engine.label);
+      expect(
+        audio.playlistSections.last.map((section) => section.pauseAfter),
+        [Duration(milliseconds: engine.isVieNeu ? 4500 : 3000), Duration.zero],
+        reason: engine.label,
+      );
+      await controller.stop();
+    }
+  });
+
   testWidgets('active media artwork follows Android brightness', (tester) async {
     final c = controller()..setDocument('My reading', 'Một.');
     addTearDown(c.dispose);

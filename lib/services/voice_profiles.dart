@@ -144,26 +144,7 @@ Set<String> voicePortraitFiles(String modelId) => switch (modelId) {
   _ => const {},
 };
 
-String voicePreviewText(String id, String name, {required String language}) {
-  const english = [
-    'A bright blue kite floated above the rooftops.',
-    'The bakery smelled like warm bread this morning.',
-    'A little rain made the garden sparkle.',
-    'The train rolled quietly past the fields.',
-  ];
-  const vietnamese = [
-    'Một cánh diều xanh bay qua những mái nhà.',
-    'Sáng nay, tiệm bánh thơm mùi bánh mì mới nướng.',
-    'Cơn mưa nhẹ làm khu vườn lấp lánh.',
-    'Đoàn tàu lặng lẽ chạy qua cánh đồng.',
-  ];
-  final isVietnamese = language == 'vi';
-  final sentences = isVietnamese ? vietnamese : english;
-  // Keep the text stable across launches so the saved WAV can be reused.
-  final index =
-      id.codeUnits.fold(0, (sum, unit) => sum + unit) % sentences.length;
-  final intro = isVietnamese
-      ? 'Xin chào! Mình là $name.'
-      : "Hi, hello! I'm $name.";
-  return '$intro ${sentences[index]}';
-}
+String voicePreviewText(String name, {required String language}) =>
+    language == 'vi'
+    ? 'Xin chào, mình là $name. Đây là giọng mẫu.'
+    : "Hello, I'm $name. This is a sample voice.";

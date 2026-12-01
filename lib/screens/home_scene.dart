@@ -64,11 +64,6 @@ class _HomeSceneState extends State<HomeScene> {
     final voice = widget.playback?.voiceDisplayName ?? '';
     final play = widget.onPlayText;
 
-    String engineLabel(ReaderEngine choice) {
-      final language = choice.isVieNeu ? s.languageVi : s.languageEn;
-      return '$language · ${choice.label}';
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -126,7 +121,7 @@ class _HomeSceneState extends State<HomeScene> {
                             key: Key('reader-engine-${choice.name}'),
                             value: choice,
                             checked: choice == engine,
-                            child: Text(engineLabel(choice)),
+                            child: Text(s.engineWithLanguage(choice)),
                           ),
                       ],
                       child: ListTile(
@@ -138,7 +133,7 @@ class _HomeSceneState extends State<HomeScene> {
                               ? s.switchingEngine
                               : engine == null
                               ? s.readerLanguageChip
-                              : engineLabel(engine),
+                              : s.engineWithLanguage(engine),
                         ),
                         trailing: const Icon(Icons.expand_more),
                       ),

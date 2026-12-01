@@ -96,6 +96,40 @@ void main() {
     expect(find.text('vTTS Reader v2.4.0'), findsNothing);
   });
 
+  testWidgets('Settings sorts the displayed titles in English and Vietnamese', (
+    tester,
+  ) async {
+    final locale = LocaleController(const Locale('en'));
+    final theme = ThemeModeController(ThemeMode.light);
+    addTearDown(locale.dispose);
+    addTearDown(theme.dispose);
+    await tester.pumpWidget(_wrap(SettingsScreen(
+      localeController: locale,
+      themeModeController: theme,
+    )));
+    void expectOrder(List<String> titles) {
+      final positions = titles.map((title) => tester.getTopLeft(find.text(title)).dy);
+      expect(positions, orderedEquals(positions.toList()..sort()));
+    }
+
+    expectOrder([
+      'Appearance & language',
+      'Open source credits',
+      'Permissions & Notifications',
+      'Privacy policy',
+      'Welcome & setup',
+    ]);
+    locale.setLocale(const Locale('vi'));
+    await tester.pumpAndSettle();
+    expectOrder([
+      'Chào mừng & thiết lập',
+      'Chính sách quyền riêng tư',
+      'Ghi công mã nguồn mở',
+      'Ngôn ngữ & giao diện',
+      'Quyền và thông báo',
+    ]);
+  });
+
   testWidgets(
     'Settings defaults paragraph pauses to 1 second and can change them',
     (tester) async {

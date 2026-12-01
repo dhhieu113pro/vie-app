@@ -15,8 +15,8 @@ class AndroidEngineDownloadClient implements ModelDownloadClient {
   final EnginePack pack;
   static const _channel = MethodChannel('vieneu/engine-download');
 
-  static Future<EnginePack?> pendingPack() async {
-    final id = await _channel.invokeMethod<String>('pending');
+  static Future<EnginePack?> pendingPack([String? modelId]) async {
+    final id = modelId ?? await _channel.invokeMethod<String>('pending');
     for (final engine in EnginePack.downloadableEngines) {
       if (engine.modelId == id) return EnginePack.forEngine(engine);
     }
@@ -24,14 +24,15 @@ class AndroidEngineDownloadClient implements ModelDownloadClient {
   }
 
   static void listen({
-    void Function()? onOpen,
+    void Function(String?)? onOpen,
     void Function(ReaderEngine)? onInstalled,
   }) {
     _channel.setMethodCallHandler(
       onOpen == null && onInstalled == null
           ? null
           : (call) async {
-              if (call.method == 'openDownload') onOpen?.call();
+              if (call.method == 'openDownload')
+                onOpen?.call(call.arguments as String?);
               if (call.method == 'engineInstalled') {
                 final engine = EnginePack.downloadableEngines
                     .where((engine) => engine.modelId == call.arguments)
@@ -77,11 +78,20 @@ class AndroidEngineDownloadClient implements ModelDownloadClient {
   }
 
   static Future<(ReaderEngine, DownloadStatus)?> pendingStatus() async {
-    for (final engine in EnginePack.downloadableEngines) {
-      final status = await _readStatus(engine.modelId);
-      if (status.state != 'idle') return (engine, status);
-    }
-    return null;
+    final pack = await pendingPack();
+    if (pack == null) return null;
+    return (pack.engine, await _readStatus(pack.engine.modelId));
+  }
+
+  static Future<Map<ReaderEngine, DownloadStatus>> downloadStatuses() async {
+    final entries = await Future.wait(
+      EnginePack.downloadableEngines.map(
+        (engine) async => MapEntry(engine, await _readStatus(engine.modelId)),
+      ),
+    );
+    return Map.fromEntries(
+      entries.where((entry) => entry.value.state != 'idle'),
+    );
   }
 
   static Future<DownloadStatus> _readStatus(String modelId) async {
@@ -105,17 +115,19 @@ class AndroidEngineDownloadClient implements ModelDownloadClient {
 Future<void> runEngineDownloadService() async {
   WidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('vieneu/engine-download-worker');
-  EnginePackDownloadClient? client;
+  final clients = <String, EnginePackDownloadClient>{};
   channel.setMethodCallHandler((call) async {
     if (call.method == 'cancel') {
-      await client?.cancel();
+      await clients[call.arguments]?.cancel();
       return;
     }
     if (call.method != 'start') return;
     final args = call.arguments as Map;
+    final id = args['model_id'] as String;
+    if (clients.containsKey(id)) return;
     final pack = EnginePack.forEngine(
       EnginePack.downloadableEngines.singleWhere(
-        (engine) => engine.modelId == args['model_id'],
+        (engine) => engine.modelId == id,
       ),
     );
     final worker = EnginePackDownloadClient(
@@ -123,12 +135,14 @@ Future<void> runEngineDownloadService() async {
       cachePath: args['cache'] as String,
       pack: pack,
     );
-    client = worker;
+    clients[id] = worker;
     unawaited(() async {
       await worker.start();
       while (true) {
         final status = await worker.status();
+        if (!status.isActive) clients.remove(id);
         await channel.invokeMethod<void>('progress', {
+          'model_id': id,
           'state': status.state,
           'phase': status.phase,
           'percent': status.percent,

@@ -164,7 +164,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
     final engine = widget.engine;
     final subtitle = widget.isSwitchingEngine
         ? strings.switchingEngine
-        : engine?.label ?? strings.engineList;
+        : engine == null ? strings.engineList : strings.engineWithLanguage(engine);
     final tile = ListTile(
       dense: true,
       leading: const Icon(Icons.memory),
@@ -189,7 +189,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
             key: Key('voice-engine-${choice.name}'),
             value: choice,
             checked: choice == engine,
-            child: Text(choice.label),
+            child: Text(strings.engineWithLanguage(choice)),
           ),
       ],
       child: tile,

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:vie_app/app_brand.dart';
+import 'package:vie_app/services/playback.dart';
 
 /// UI copy for the app. Document content (Vietnamese sample text) is not here.
 class AppStrings {
@@ -146,6 +147,15 @@ class AppStrings {
   String get searchSubtitle => _t('searchSubtitle');
   String get searchFieldHint => _t('searchFieldHint');
   String get readerLanguageChip => _t('readerLanguageChip');
+  String engineWithLanguage(ReaderEngine engine) {
+    final language = switch (engine) {
+      ReaderEngine.vieneu || ReaderEngine.nano => languageVi,
+      ReaderEngine.kokoro => languageEn,
+      ReaderEngine.supertonic => '$languageEn / $languageVi',
+    };
+    return '$language · ${engine.label}';
+  }
+
   String get readerEnginePicker => _t('readerEnginePicker');
   String get switchingEngine => _t('switchingEngine');
   String get activeEngine => _t('activeEngine');

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'native_reader.dart';
 import 'playback.dart';
 import 'voice_profiles.dart';
+import 'wave_header.dart';
 
 class PlaybackException implements Exception {
   const PlaybackException(this.message, {this.statusCode});
@@ -230,7 +231,7 @@ class LocalSynthesisClient
         if (bytes == 0)
           throw const PlaybackException('Turbo returned no audio');
         await writer.setPosition(0);
-        await writer.writeFrom(_pcm16WaveHeader(bytes));
+        await writer.writeFrom(pcm16MonoWaveHeader(bytes, 48000));
         await writer.close();
         writer = null;
         final saved = await output.rename('$path.wav');
@@ -244,24 +245,6 @@ class LocalSynthesisClient
     } finally {
       stream?.cancel();
     }
-  }
-
-  Uint8List _pcm16WaveHeader(int bytes) {
-    final header = ByteData(44)
-      ..setUint32(0, 0x52494646)
-      ..setUint32(4, 36 + bytes, Endian.little)
-      ..setUint32(8, 0x57415645)
-      ..setUint32(12, 0x666d7420)
-      ..setUint32(16, 16, Endian.little)
-      ..setUint16(20, 1, Endian.little)
-      ..setUint16(22, 1, Endian.little)
-      ..setUint32(24, 48000, Endian.little)
-      ..setUint32(28, 96000, Endian.little)
-      ..setUint16(32, 2, Endian.little)
-      ..setUint16(34, 16, Endian.little)
-      ..setUint32(36, 0x64617461)
-      ..setUint32(40, bytes, Endian.little);
-    return header.buffer.asUint8List();
   }
 
   @override

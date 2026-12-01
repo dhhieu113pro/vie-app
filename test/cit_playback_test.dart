@@ -126,7 +126,7 @@ void main() {
 
   test('a named voice preview is reused after reopening the cache', () async {
     Future<AudioAsset> preview(LocalSynthesisClient client) => client.generate(
-      voicePreviewText('F2', 'Clara', language: 'en'),
+      voicePreviewText('Clara', language: 'en'),
       voiceId: 'F2',
       voiceName: 'Clara',
       language: 'en',
@@ -135,10 +135,7 @@ void main() {
     final first = await preview(
       openClient(native, engine: ReaderEngine.supertonic),
     );
-    expect(
-      native.calls.single.$2,
-      "Hi, hello! I'm Clara. A bright blue kite floated above the rooftops.",
-    );
+    expect(native.calls.single.$2, "Hello, I'm Clara. This is a sample voice.");
 
     final reopenedReader = FakeReader(root);
     final replay = await preview(

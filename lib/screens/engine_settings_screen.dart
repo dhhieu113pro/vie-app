@@ -16,7 +16,8 @@ class EngineSettingsScreen extends StatefulWidget {
     required this.load,
     required this.activate,
     required this.download,
-    this.readDownload,
+    this.onInstalled,
+    this.readDownloads,
     this.toggleDownload,
   });
 
@@ -24,7 +25,8 @@ class EngineSettingsScreen extends StatefulWidget {
   final Future<EngineCatalog> Function() load;
   final Future<void> Function(ReaderEngine) activate;
   final Future<void> Function(EnginePack) download;
-  final Future<(ReaderEngine, DownloadStatus)?> Function()? readDownload;
+  final Future<Map<ReaderEngine, DownloadStatus>> Function()? readDownloads;
+  final Future<void> Function(ReaderEngine)? onInstalled;
   final Future<void> Function(EnginePack, bool pause)? toggleDownload;
 
   @override
@@ -36,16 +38,17 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
   bool _busy = false;
   bool _polling = false;
   Timer? _pollTimer;
-  (ReaderEngine, DownloadStatus)? _download;
+  Map<ReaderEngine, DownloadStatus> _downloads = const {};
+  final _changingDownloads = <ReaderEngine>{};
 
   @override
   void initState() {
     super.initState();
-    if (widget.readDownload != null) {
-      unawaited(_readDownload());
+    if (widget.readDownloads != null) {
+      unawaited(_readDownloads());
       _pollTimer = Timer.periodic(
         const Duration(seconds: 1),
-        (_) => unawaited(_readDownload()),
+        (_) => unawaited(_readDownloads()),
       );
     }
   }
@@ -56,21 +59,29 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _readDownload() async {
+  Future<void> _readDownloads() async {
     if (_polling) return;
     _polling = true;
     try {
-      final download = await widget.readDownload!();
-      if (!mounted || (download == null && _download == null)) return;
-      final justInstalled =
-          download?.$2.state == 'ready' &&
-          (_download?.$1 != download?.$1 || _download?.$2.state != 'ready');
-      final finishedElsewhere =
-          _download?.$2.isActive == true && _download?.$1 != download?.$1;
+      final downloads = await widget.readDownloads!();
+      if (!mounted || (downloads.isEmpty && _downloads.isEmpty)) return;
+      final installed = downloads.keys
+          .where(
+            (engine) =>
+                downloads[engine]!.state == 'ready' &&
+                _downloads[engine]?.state != 'ready',
+          )
+          .toList();
+      final finishedElsewhere = _downloads.entries.any(
+        (entry) => entry.value.isActive && !downloads.containsKey(entry.key),
+      );
       setState(() {
-        _download = download;
-        if (justInstalled || finishedElsewhere) _catalog = widget.load();
+        _downloads = downloads;
+        if (installed.isNotEmpty || finishedElsewhere) _catalog = widget.load();
       });
+      for (final engine in installed) {
+        unawaited(widget.onInstalled?.call(engine));
+      }
     } on PlatformException {
       // Keep the last known progress when the Android service is unavailable.
     } finally {
@@ -79,17 +90,18 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
   }
 
   Future<void> _toggleDownload(ReaderEngine engine, bool pause) async {
-    setState(() => _busy = true);
+    if (_changingDownloads.contains(engine)) return;
+    setState(() => _changingDownloads.add(engine));
     try {
       await widget.toggleDownload!(EnginePack.forEngine(engine), pause);
-      if (mounted) await _readDownload();
+      if (mounted) await _readDownloads();
     } on ModelDownloadException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _changingDownloads.remove(engine));
     }
   }
 
@@ -133,11 +145,15 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
               final catalog = snapshot.data;
-              final options = {
-                for (final option in catalog?.options ?? const <EngineOption>[])
-                  if (EnginePack.downloadableEngines.contains(option.engine))
-                    option.engine: option,
-              };
+              final options =
+                  (catalog?.options ?? const <EngineOption>[])
+                      .where(
+                        (option) => EnginePack.downloadableEngines.contains(
+                          option.engine,
+                        ),
+                      )
+                      .toList()
+                    ..sort((a, b) => a.engine.label.compareTo(b.engine.label));
               if (catalog == null || options.isEmpty) {
                 return Center(
                   child: Column(
@@ -153,9 +169,7 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
                   if (_busy) const LinearProgressIndicator(),
-                  for (final engine in EnginePack.downloadableEngines)
-                    if (options[engine] case final option?)
-                      _row(s, catalog, option),
+                  for (final option in options) _row(s, catalog, option),
                 ],
               );
             },
@@ -169,10 +183,12 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
     final engine = option.engine;
     final active = option.installed && catalog.activeModelId == engine.modelId;
     final canDownload = EnginePack.downloadableEngines.contains(engine);
-    final download = _download?.$1 == engine ? _download?.$2 : null;
+    final download = _downloads[engine];
+    final changing = _changingDownloads.contains(engine);
     final downloading = download?.state == 'downloading';
     final applying = download?.state == 'applying';
-    final paused = download?.state == 'cancelled';
+    final interrupted =
+        download?.state == 'cancelled' || download?.state == 'error';
     final percent = download?.percent.clamp(0, 100);
     final progress = switch ((download?.state, download?.phase)) {
       ('downloading', 'resuming') => s.downloadResuming,
@@ -180,7 +196,7 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
       ('downloading', _) => s.downloadInProgress,
       ('applying', 'verifying') => s.downloadVerifying,
       ('applying', _) => s.downloadExtracting,
-      ('cancelled', _) => s.downloadInterrupted,
+      ('cancelled' || 'error', _) => s.downloadInterrupted,
       _ => null,
     };
     final total = download?.totalBytes ?? 0;
@@ -211,9 +227,14 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
       subtitle: Text(status),
       onTap:
           _busy ||
+              changing ||
               (active && progress == null) ||
               (!option.installed && !canDownload)
           ? null
+          : widget.toggleDownload != null &&
+                !option.installed &&
+                progress == null
+          ? () => _toggleDownload(engine, false)
           : () => _change(option, showDownload: progress != null),
       trailing: applying
           ? ring
@@ -224,7 +245,7 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
               label: s.downloadPause,
               child: IconButton(
                 tooltip: s.downloadPause,
-                onPressed: !_busy && widget.toggleDownload != null
+                onPressed: !_busy && !changing && widget.toggleDownload != null
                     ? () => _toggleDownload(engine, true)
                     : null,
                 icon: ExcludeSemantics(
@@ -236,11 +257,13 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
               ),
             )
           : widget.toggleDownload != null &&
-                (paused || (canDownload && !option.installed))
+                (interrupted || (canDownload && !option.installed))
           ? IconButton(
-              tooltip: paused ? s.downloadResume : s.downloadModel,
-              onPressed: _busy ? null : () => _toggleDownload(engine, false),
-              icon: Icon(paused ? Icons.play_arrow : Icons.download),
+              tooltip: interrupted ? s.downloadResume : s.downloadModel,
+              onPressed: _busy || changing
+                  ? null
+                  : () => _toggleDownload(engine, false),
+              icon: Icon(interrupted ? Icons.play_arrow : Icons.download),
             )
           : active
           ? const Icon(Icons.check)

@@ -109,7 +109,7 @@ void main() {
     await tester.tap(find.byKey(const Key('voice-preview-M1')));
     await tester.pump();
     expect(synthesis.calls, [
-      'Xin chào! Mình là Mạnh Dũng. Cơn mưa nhẹ làm khu vườn lấp lánh.',
+      'Xin chào, mình là Mạnh Dũng. Đây là giọng mẫu.',
     ]);
     synthesis.calls.clear();
     await tester.tap(find.byKey(const Key('voice-row-M1')));
@@ -252,7 +252,7 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     await tester.tap(find.byKey(const Key('voice-preview-M1')));
     await tester.pump();
     expect(synthesis.calls, [
-      'Xin chào! Mình là Mạnh Dũng. Cơn mưa nhẹ làm khu vườn lấp lánh.',
+      'Xin chào, mình là Mạnh Dũng. Đây là giọng mẫu.',
     ]);
     synthesis.calls.clear();
     await tester.tap(find.byKey(const Key('voice-row-M1')));
