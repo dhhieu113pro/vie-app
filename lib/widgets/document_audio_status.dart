@@ -20,7 +20,7 @@ class DocumentAudioStatus extends StatefulWidget {
 }
 
 class _DocumentAudioStatusState extends State<DocumentAudioStatus> {
-  Future<bool>? _cached;
+  Future<DocumentAudioProgress>? _cached;
   Object? _profile;
   DocumentAudioState? _active;
 
@@ -48,20 +48,54 @@ class _DocumentAudioStatusState extends State<DocumentAudioStatus> {
     if (reset || active != _active || profile != _profile) _cached = null;
     _active = active;
     _profile = profile;
-    if (active == null) _cached ??= playback?.hasCachedDocumentAudio(book.text);
+    if (active == null)
+      _cached ??= playback?.cachedDocumentAudioProgress(book.text);
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<bool>(
+  Widget build(BuildContext context) => FutureBuilder<DocumentAudioProgress>(
     future: _cached,
     builder: (context, snapshot) {
-      final state =
-          _active ??
-          (snapshot.data == true
-              ? DocumentAudioState.ready
-              : DocumentAudioState.idle);
-      return DocumentAudioStatusIcon(state: state, strings: widget.strings);
+      final progress = _active != null
+          ? widget.playback?.documentAudioProgress
+          : snapshot.connectionState == ConnectionState.done
+          ? snapshot.data
+          : null;
+      final state = _active ?? progress?.state ?? DocumentAudioState.idle;
+      return Row(
+        children: [
+          DocumentAudioStatusIcon(state: state, strings: widget.strings),
+          if (progress != null && progress.total > 0) ...[
+            const SizedBox(width: 4),
+            Flexible(
+              child: DocumentAudioProgressLabel(
+                progress: progress,
+                strings: widget.strings,
+              ),
+            ),
+          ],
+        ],
+      );
     },
+  );
+}
+
+class DocumentAudioProgressLabel extends StatelessWidget {
+  const DocumentAudioProgressLabel({
+    super.key,
+    required this.progress,
+    required this.strings,
+  });
+
+  final DocumentAudioProgress progress;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    strings.documentAudioProgress(progress.finished, progress.total),
+    style: Theme.of(context).textTheme.bodySmall,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
   );
 }
 
@@ -78,16 +112,20 @@ class DocumentAudioStatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, label) = switch (state) {
-      DocumentAudioState.idle => (Icons.radio_button_unchecked, strings.audioNotGenerated),
+      DocumentAudioState.idle => (
+        Icons.radio_button_unchecked,
+        strings.audioNotGenerated,
+      ),
       DocumentAudioState.queued => (Icons.schedule, strings.audioQueued),
       DocumentAudioState.generating => (
         Icons.hourglass_top,
         strings.audioGenerating,
       ),
-      DocumentAudioState.ready => (
-        Icons.task_alt,
-        strings.audioReady,
+      DocumentAudioState.partial => (
+        Icons.timelapse,
+        strings.audioPartiallyGenerated,
       ),
+      DocumentAudioState.ready => (Icons.task_alt, strings.audioReady),
     };
     final colors = Theme.of(context).colorScheme;
     return Tooltip(

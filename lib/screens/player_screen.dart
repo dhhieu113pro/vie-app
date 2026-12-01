@@ -6,6 +6,7 @@ import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/audio_export_dialog.dart';
+import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
@@ -110,6 +111,11 @@ class PlayerScreen extends StatelessWidget {
               Text(
                 playback?.isPlaying == true ? s.nowPlaying : s.playbackPaused,
                 style: AppType.labelSm.copyWith(color: p.inkSoft),
+              ),
+            if (playback case final current? when current.hasDocumentForPlayer)
+              DocumentAudioProgressLabel(
+                progress: current.documentAudioProgress,
+                strings: s,
               ),
             if (documentUpdatedAt?.call() case final date?)
               DocumentUpdatedAt(date: date, strings: s),

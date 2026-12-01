@@ -275,9 +275,11 @@ void main() {
       onOpenPlayer: () => opened++,
     )));
 
+    expect(find.text('0/2 đã xong'), findsOneWidget);
     await tester.tap(find.byKey(const Key('play-toggle')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Đã tạo đầy đủ'), findsOneWidget);
     expect(synthesis.calls, ['Đoạn một.', 'Đoạn hai.']);
     expect(playback.activeIndex, 0);
     expect(opened, 1);
