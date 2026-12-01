@@ -1,9 +1,19 @@
+<p align="center">
+  <img src="assets/brand/vie-logo.png" width="112" height="112" alt="Vie logo">
+</p>
+
 # Vie app
 
 The standalone Flutter app for Vie. It uses the
 [public Vie core](https://github.com/dhhieu113pro/vie) through the
 `libvieffi` reader ABI. Install Flutter 3.50.1 and run
 `flutter pub get --enforce-lockfile` from this repository.
+
+## Screenshots
+
+| Home | Playing | Voice list |
+| :---: | :---: | :---: |
+| <img src="assets/launch/screenshots/01-read.png" width="220" alt="Vie home screen with reading controls"> | <img src="assets/launch/screenshots/18-player-playing.png" width="220" alt="Vie playing the welcome sample"> | <img src="assets/launch/screenshots/03-voices.png" width="220" alt="Vie voice list showing available voices"> |
 
 ## Android
 
