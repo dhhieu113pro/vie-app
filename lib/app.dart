@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/app_brand.dart';
@@ -51,8 +55,11 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
+  static const _screenChannel = MethodChannel('vie/reading-screen');
   late final LocaleController _locale;
   late final ThemeModeController _themeMode;
+  AppLifecycleListener? _screenLifecycle;
+  bool _screenAwake = false;
 
   @override
   void initState() {
@@ -62,15 +69,51 @@ class _AppState extends State<App> {
     _themeMode = ThemeModeController(
       widget.preferences?.theme ?? AppTheme.defaultMode,
     )..addListener(_savePreferences);
-    widget.playback?.addListener(_savePreferences);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      _screenLifecycle = AppLifecycleListener(
+        onStateChange: (_) => _updateScreenAwake(),
+      );
+    }
+    widget.playback?.addListener(_playbackChanged);
+    _updateScreenAwake();
   }
 
   @override
   void didUpdateWidget(covariant App oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.playback != widget.playback) {
-      oldWidget.playback?.removeListener(_savePreferences);
-      widget.playback?.addListener(_savePreferences);
+      oldWidget.playback?.removeListener(_playbackChanged);
+      widget.playback?.addListener(_playbackChanged);
+      _updateScreenAwake();
+    }
+  }
+
+  void _playbackChanged() {
+    _savePreferences();
+    _updateScreenAwake();
+  }
+
+  void _updateScreenAwake() {
+    if (_screenLifecycle == null) return;
+    _setScreenAwake(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          widget.playback?.isPlaying == true,
+    );
+  }
+
+  void _setScreenAwake(bool awake) {
+    if (_screenAwake == awake) return;
+    _screenAwake = awake;
+    unawaited(_applyScreenAwake(awake));
+  }
+
+  Future<void> _applyScreenAwake(bool awake) async {
+    try {
+      await _screenChannel.invokeMethod<void>('setAwake', awake);
+    } on PlatformException catch (error) {
+      debugPrint('Could not change the reading screen idle timer: $error');
+    } on MissingPluginException catch (error) {
+      debugPrint('Reading screen channel unavailable: $error');
     }
   }
 
@@ -87,7 +130,9 @@ class _AppState extends State<App> {
 
   @override
   void dispose() {
-    widget.playback?.removeListener(_savePreferences);
+    widget.playback?.removeListener(_playbackChanged);
+    _screenLifecycle?.dispose();
+    _setScreenAwake(false);
     _locale.dispose();
     _themeMode.dispose();
     super.dispose();

@@ -8,7 +8,7 @@ import 'package:vie_app/app_brand.dart';
 
 import 'playback.dart';
 
-/// Mirrors the reader's playback in the Android notification and lock screen.
+/// Publishes reader playback and handles system media controls.
 class ReadingMediaHandler extends BaseAudioHandler with WidgetsBindingObserver {
   ReadingMediaHandler(
     this.controller, {

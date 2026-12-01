@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -150,7 +151,7 @@ Future<App> _loadApp(DateTime startedAt) async {
     history: history,
     actions: SharePlusActions(),
   );
-  if (Platform.isAndroid) {
+  if (Platform.isAndroid || Platform.isIOS) {
     await AudioService.init(
       builder: () => ReadingMediaHandler(
         playback,
@@ -162,6 +163,10 @@ Future<App> _loadApp(DateTime startedAt) async {
         androidResumeOnClick: false,
       ),
     );
+  }
+  if (Platform.isIOS) {
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.speech());
   }
   playback.setSpeed(preferences.speed);
   playback.setParagraphPause(preferences.paragraphPauseSeconds);
