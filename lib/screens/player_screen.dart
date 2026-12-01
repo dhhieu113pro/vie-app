@@ -65,7 +65,6 @@ class PlayerScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _header(context, s, p),
-              if (hasParts) _partPicker(context, s, book),
               const SizedBox(height: 10),
               Expanded(
                 child: _SectionList(
@@ -80,9 +79,8 @@ class PlayerScreen extends StatelessWidget {
               const SizedBox(height: 8),
               PlaybackProgress(playback: playback, strings: s),
               const SizedBox(height: 6),
+              if (hasParts) _partNavigator(context, s, book),
               _controls(s, p),
-              if (hasParts && playback?.documentPart != null)
-                _nextPartButton(context, s, book),
             ],
           ),
         ),
@@ -166,67 +164,91 @@ class PlayerScreen extends StatelessWidget {
     ],
   );
 
-  Widget _partPicker(BuildContext context, AppStrings s, LibraryBook book) {
+  Widget _partNavigator(BuildContext context, AppStrings s, LibraryBook book) {
     final player = playback!;
-    final selected = player.documentPart;
+    final current = player.documentPart;
+    final index = current == null ? -1 : book.parts.indexOf(current);
+    final previous = index > 0 ? book.parts[index - 1] : null;
+    final next = player.nextDocumentPart;
+    final enabled = !player.isSwitchingEngine && !player.isExporting;
     final isPdf = book.format == 'pdf';
-    String label(DocumentPart part) => part.title.isEmpty
-        ? s.documentPartNumber(part.number, isPdf: isPdf)
-        : part.title;
+    final buttonStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(52),
+    );
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: PopupMenuButton<int>(
-        key: const Key('player-document-parts'),
-        tooltip: isPdf ? s.documentPages : s.documentChapters,
-        initialValue: selected == null ? 0 : book.parts.indexOf(selected) + 1,
-        enabled: !player.isSwitchingEngine && !player.isExporting,
-        onSelected: (choice) => _selectPart(
-          context,
-          book,
-          choice == 0 ? null : book.parts[choice - 1],
-        ),
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 0, child: Text(s.fullDocument)),
-          for (final (index, part) in book.parts.indexed)
-            PopupMenuItem(value: index + 1, child: Text(label(part))),
-        ],
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  selected == null ? s.fullDocument : label(selected),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        spacing: 8,
+        children: [
+          IconButton.outlined(
+            key: const Key('player-previous-part'),
+            style: buttonStyle,
+            tooltip: isPdf ? s.previousDocumentPage : s.previousDocumentChapter,
+            icon: const Icon(Icons.chevron_left),
+            onPressed: enabled && previous != null
+                ? () => _selectPart(context, book, previous)
+                : null,
+          ),
+          Expanded(
+            child: Tooltip(
+              message: isPdf ? s.documentPages : s.documentChapters,
+              child: OutlinedButton(
+                key: const Key('player-document-parts'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: enabled
+                    ? () async {
+                        final choice = await showModalBottomSheet<int>(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          showDragHandle: true,
+                          builder: (context) => _DocumentPartSheet(
+                            strings: s,
+                            parts: book.parts,
+                            isPdf: isPdf,
+                            selectedIndex: index,
+                          ),
+                        );
+                        if (!context.mounted || choice == null) return;
+                        await _selectPart(
+                          context,
+                          book,
+                          choice < 0 ? null : book.parts[choice],
+                        );
+                      }
+                    : null,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        current == null
+                            ? s.fullDocument
+                            : _partLabel(s, current, isPdf),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down),
+                  ],
                 ),
               ),
-              const Icon(Icons.arrow_drop_down),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _nextPartButton(BuildContext context, AppStrings s, LibraryBook book) {
-    final player = playback!;
-    final next = player.nextDocumentPart;
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: TextButton.icon(
-        key: const Key('player-next-part'),
-        onPressed:
-            next == null || player.isSwitchingEngine || player.isExporting
-            ? null
-            : () => _selectPart(context, book, next),
-        label: Text(
-          book.format == 'pdf' ? s.nextDocumentPage : s.nextDocumentChapter,
-        ),
-        icon: const Icon(Icons.arrow_forward),
-        iconAlignment: IconAlignment.end,
+          IconButton.outlined(
+            key: const Key('player-next-part'),
+            style: buttonStyle,
+            tooltip: isPdf ? s.nextDocumentPage : s.nextDocumentChapter,
+            icon: const Icon(Icons.chevron_right),
+            onPressed: enabled && next != null
+                ? () => _selectPart(context, book, next)
+                : null,
+          ),
+        ],
       ),
     );
   }
@@ -238,16 +260,18 @@ class PlayerScreen extends StatelessWidget {
   ) async {
     final player = playback!;
     final selected = player.documentPart;
-    if (part == selected) return;
+    bool isCurrent() =>
+        context.mounted &&
+        player.title == book.title &&
+        player.text == book.text &&
+        player.documentPart == selected &&
+        !player.isSwitchingEngine &&
+        !player.isExporting;
+    if (part == selected || !isCurrent()) return;
     final play = player.isPlaying;
     if (player.playbackTitle != null) {
       await player.stop();
-      if (!context.mounted ||
-          player.title != book.title ||
-          player.text != book.text ||
-          player.documentPart != selected) {
-        return;
-      }
+      if (!isCurrent()) return;
     }
     player.setDocument(
       book.title,
@@ -360,6 +384,137 @@ class PlayerScreen extends StatelessWidget {
 }
 
 /// Renders the document's sections and keeps the spoken one in view.
+String _partLabel(AppStrings strings, DocumentPart part, bool isPdf) =>
+    part.title.isEmpty
+    ? strings.documentPartNumber(part.number, isPdf: isPdf)
+    : part.title;
+
+class _DocumentPartSheet extends StatefulWidget {
+  const _DocumentPartSheet({
+    required this.strings,
+    required this.parts,
+    required this.isPdf,
+    required this.selectedIndex,
+  });
+
+  final AppStrings strings;
+  final List<DocumentPart> parts;
+  final bool isPdf;
+  final int selectedIndex;
+
+  @override
+  State<_DocumentPartSheet> createState() => _DocumentPartSheetState();
+}
+
+class _DocumentPartSheetState extends State<_DocumentPartSheet> {
+  static const _rowHeight = 56.0;
+  late final _scroll = ScrollController(
+    initialScrollOffset: widget.selectedIndex < 0
+        ? 0
+        : widget.selectedIndex * _rowHeight,
+  );
+  final _page = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _page.dispose();
+    super.dispose();
+  }
+
+  void _jumpToPage() {
+    final number = int.tryParse(_page.text.trim());
+    final index = widget.parts.indexWhere((part) => part.number == number);
+    if (index < 0) {
+      setState(() => _error = widget.strings.documentPageUnavailable);
+      return;
+    }
+    Navigator.of(context).pop(index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = widget.strings;
+    final theme = Theme.of(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: FractionallySizedBox(
+        heightFactor: keyboard > 0 ? 1 : 0.8,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  widget.isPdf
+                      ? strings.documentPages
+                      : strings.documentChapters,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              if (widget.isPdf)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: TextField(
+                    key: const Key('jump-to-document-page'),
+                    controller: _page,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.go,
+                    onSubmitted: (_) => _jumpToPage(),
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
+                    decoration: InputDecoration(
+                      labelText: strings.documentJumpToPage,
+                      errorText: _error,
+                      suffixIcon: IconButton(
+                        tooltip: strings.documentGoToPage,
+                        onPressed: _jumpToPage,
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: ListView.builder(
+                  controller: _scroll,
+                  itemExtent: _rowHeight,
+                  itemCount: widget.parts.length + 1,
+                  itemBuilder: (context, row) {
+                    final index = row - 1;
+                    final selected = index == widget.selectedIndex;
+                    return ListTile(
+                      selected: selected,
+                      selectedTileColor: theme.colorScheme.secondaryContainer,
+                      title: Text(
+                        index < 0
+                            ? strings.fullDocument
+                            : _partLabel(
+                                strings,
+                                widget.parts[index],
+                                widget.isPdf,
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: selected ? const Icon(Icons.check) : null,
+                      onTap: () => Navigator.of(context).pop(index),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionList extends StatefulWidget {
   const _SectionList({
     super.key,

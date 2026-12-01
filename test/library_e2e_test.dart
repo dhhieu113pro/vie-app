@@ -83,6 +83,7 @@ void main() {
       (tester) async {
         final isPdf = format == 'pdf';
         final part = isPdf ? 'Page' : 'Chapter';
+        final lastNumber = isPdf ? 3 : 2;
         final store = LibraryStore(FakeLibraryStorage());
         const firstPage = 'The first page.';
         const secondPage = 'The second page.';
@@ -105,7 +106,7 @@ void main() {
               (
                 start: firstPage.length + 2,
                 end: firstPage.length + 2 + secondPage.length,
-                number: 2,
+                number: lastNumber,
                 title: isPdf ? '' : 'Chapter 2',
               ),
             ],
@@ -138,16 +139,45 @@ void main() {
         expect(find.text(firstPage), findsOneWidget);
         expect(find.text(secondPage), findsNothing);
 
+        final previousPart = find.byKey(const Key('player-previous-part'));
         final nextPart = find.byKey(const Key('player-next-part'));
-        expect(find.text('Next ${part.toLowerCase()}'), findsOneWidget);
+        final picker = find.byKey(const Key('player-document-parts'));
+        for (final target in [previousPart, picker, nextPart]) {
+          expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
+        }
+        expect(tester.widget<IconButton>(previousPart).onPressed, isNull);
         await tester.tap(nextPart);
         await tester.pumpAndSettle();
         expect(find.text(secondPage), findsOneWidget);
         expect(synthesis.calls, isEmpty);
-        await tester.tap(find.byTooltip('${part}s'));
+
+        await tester.tap(picker);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('$part 1'));
+        expect(find.byType(BottomSheet), findsOneWidget);
+        final currentRow = find.widgetWithText(ListTile, '$part $lastNumber');
+        expect(tester.widget<ListTile>(currentRow).selected, isTrue);
+        await tester.tap(find.widgetWithText(ListTile, '$part 1'));
         await tester.pumpAndSettle();
+
+        if (isPdf) {
+          await tester.tap(picker);
+          await tester.pumpAndSettle();
+          final jump = find.byKey(const Key('jump-to-document-page'));
+          final go = find.byTooltip('Go to page');
+          await tester.enterText(jump, '2');
+          await tester.tap(go);
+          await tester.pumpAndSettle();
+          expect(find.text('Enter a page with readable text.'), findsOneWidget);
+          await tester.enterText(jump, '3');
+          await tester.tap(go);
+          await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsNothing);
+          expect(find.text(secondPage), findsOneWidget);
+          await tester.tap(previousPart);
+          await tester.pumpAndSettle();
+          expect(find.text(firstPage), findsOneWidget);
+          expect(synthesis.calls, isEmpty);
+        }
 
         final toggle = find.byKey(const Key('player-toggle'));
         await tester.tap(toggle);
@@ -167,14 +197,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(playback.isPlaying, isTrue);
         expect(find.text(secondPage), findsOneWidget);
-        expect(find.text('$part 2'), findsOneWidget);
+        expect(find.text('$part $lastNumber'), findsOneWidget);
         expect(synthesis.calls, [firstPage, secondPage]);
 
         audio.emitCompleted();
         await tester.pumpAndSettle();
         expect(playback.isPlaying, isFalse);
-        expect(playback.documentPart?.number, 2);
-        expect(tester.widget<TextButton>(nextPart).onPressed, isNull);
+        expect(playback.documentPart?.number, lastNumber);
+        expect(tester.widget<IconButton>(nextPart).onPressed, isNull);
         expect(synthesis.calls, [firstPage, secondPage]);
         expect(playback.text, book.text);
 
