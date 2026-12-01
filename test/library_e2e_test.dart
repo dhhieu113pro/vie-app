@@ -70,6 +70,7 @@ void main() {
     expect(editor, findsNothing);
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect(find.byType(DocumentThumbnail), findsOneWidget);
+    expect(find.byKey(const Key('document-thumbnail-placeholder')), findsNothing);
     final heart = find.byKey(const Key('player-heart'));
     expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite)), findsOneWidget);
     await tester.tap(heart);
@@ -154,6 +155,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('library-card-pages')));
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('document-thumbnail-placeholder')), findsOneWidget);
         expect(find.text(firstPage), findsOneWidget);
         expect(find.text(secondPage), findsNothing);
 

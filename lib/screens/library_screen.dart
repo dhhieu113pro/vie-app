@@ -301,25 +301,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final play = widget.onPlayDocument;
     final open = widget.onOpenDocument;
     final title = book.title.isEmpty ? s.untitledDocument : book.title;
-    final (icon, format) = switch (book.format.toLowerCase()) {
-      'pdf' => (Icons.picture_as_pdf_outlined, 'PDF'),
-      'txt' => (Icons.text_snippet_outlined, 'TXT'),
-      'epub' => (Icons.menu_book_outlined, 'EPUB'),
-      _ => (Icons.description_outlined, null),
-    };
-    final glyph = Icon(icon, size: _grid ? 20 : 24);
-    final formatIcon = format == null
-        ? glyph
-        : Tooltip(message: format, child: glyph);
-    final artwork = switch (book.thumbnail) {
-      final bytes? => DocumentThumbnail(
-        bytes: bytes,
-        width: _grid ? 47 : 33,
-        height: _grid ? 58 : 43,
-        fallback: formatIcon,
-      ),
-      null => formatIcon,
-    };
+    final artwork = DocumentThumbnail(
+      bytes: book.thumbnail,
+      format: book.format,
+      width: _grid ? 47 : 33,
+      height: _grid ? 58 : 43,
+    );
     Future<void> toggleFavorite() async {
       try {
         await widget.store.toggleFavorite(book.id);

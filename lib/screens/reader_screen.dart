@@ -403,8 +403,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           const VieLogo(),
           const SizedBox(width: 8),
-          if (widget.document?.call()?.thumbnail case final bytes?) ...[
-            DocumentThumbnail(bytes: bytes, width: 29, height: 39),
+          if (widget.document?.call() case final book?) ...[
+            DocumentThumbnail(
+              bytes: book.thumbnail,
+              format: book.format,
+              width: 29,
+              height: 39,
+            ),
             const SizedBox(width: 6),
           ],
           Expanded(

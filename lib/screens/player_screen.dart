@@ -115,8 +115,13 @@ class PlayerScreen extends StatelessWidget {
       const SizedBox(width: 6),
       const VieLogo(),
       const SizedBox(width: 8),
-      if (book?.thumbnail case final bytes?) ...[
-        DocumentThumbnail(bytes: bytes, width: 29, height: 39),
+      if (book != null) ...[
+        DocumentThumbnail(
+          bytes: book.thumbnail,
+          format: book.format,
+          width: 29,
+          height: 39,
+        ),
         const SizedBox(width: 6),
       ],
       Expanded(
