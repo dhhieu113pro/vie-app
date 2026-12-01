@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/data/reader_examples.dart';
+import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/playback.dart';
 
 /// Storage port so the store can be tested without touching the filesystem.
@@ -47,12 +48,23 @@ class LibraryStore extends ChangeNotifier {
   final Future<List<LibraryBook>> Function()? initialDocuments;
   final DateTime? exampleDate;
   final Iterable<ReaderEngine> initialExampleEngines;
+  int _nextDocumentNumber = 1;
   Set<String> _seededExamples = const {};
   List<LibraryBook> _books = const [];
   Future<void>? _initialLoad;
   Future<void> _pendingWrite = Future<void>.value();
 
   List<LibraryBook> get books => _books;
+
+  int get nextDocumentNumber {
+    var next = _nextDocumentNumber;
+    for (final book in _books) {
+      final number = AppStrings.documentNumber(book.title);
+      if (number != null && number >= next) next = number + 1;
+    }
+    return next;
+  }
+
   List<LibraryBook> get recent =>
       books
           .where(
@@ -80,6 +92,10 @@ class LibraryStore extends ChangeNotifier {
       final decoded = raw == null || raw.trim().isEmpty
           ? null
           : jsonDecode(raw);
+      final savedNumber = decoded is Map ? decoded['nextDocumentNumber'] : null;
+      if (savedNumber is int && savedNumber > 0) {
+        _nextDocumentNumber = savedNumber;
+      }
       final rows = decoded is Map ? decoded['documents'] : decoded;
       var datedExamples = false;
       var rebrandedExamples = false;
@@ -197,15 +213,19 @@ class LibraryStore extends ChangeNotifier {
   Future<void> _write(
     List<LibraryBook> books, {
     Set<String>? seededExamples,
+    int? nextDocumentNumber,
   }) async {
+    final next = nextDocumentNumber ?? _nextDocumentNumber;
     final seeded = seededExamples ?? _seededExamples;
     await _storage?.write(
       jsonEncode({
         'documents': books.map((book) => book.toJson()).toList(),
+        if (next > 1) 'nextDocumentNumber': next,
         if (exampleDate != null) 'seededExamples': seeded.toList(),
       }),
     );
     _books = List.unmodifiable(books);
+    _nextDocumentNumber = next;
     _seededExamples = seeded;
   }
 
@@ -226,15 +246,26 @@ class LibraryStore extends ChangeNotifier {
     return write;
   }
 
-  Future<LibraryBook> add(LibraryBook book) async {
+  Future<LibraryBook> add(
+    LibraryBook book, {
+    String Function(int)? automaticTitle,
+  }) async {
     late LibraryBook stored;
-    await _update(() {
+    await _queueWrite(() async {
+      final number = automaticTitle == null ? null : nextDocumentNumber;
       stored = book.id.isEmpty
           ? book.copyWith(
               id: '${DateTime.now().microsecondsSinceEpoch}-${_books.length}',
             )
           : book;
-      return [..._books, stored];
+      if (number != null) {
+        stored = stored.copyWith(title: automaticTitle!(number));
+      }
+      await _write(
+        [..._books, stored],
+        nextDocumentNumber: number == null ? null : number + 1,
+      );
+      notifyListeners();
     });
     return stored;
   }

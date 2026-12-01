@@ -147,12 +147,17 @@ class _AppShellState extends State<AppShell> {
       await _libraryStore.load();
       if (!mounted) return;
     }
+    final locale = widget.localeController.value;
+    final strings = AppStrings(locale);
+    final suggestedTitle = creating
+        ? strings.numberedDocumentTitle(_libraryStore.nextDocumentNumber)
+        : null;
     final navigator = Navigator.of(context);
     String? documentId = book?.id;
     final route = MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         body: ReaderScreen(
-          locale: widget.localeController.value,
+          locale: locale,
           onOpenPlayer: _openPlayer,
           onOpenVoices: _openVoices,
           onChooseExample: _prepareExample,
@@ -171,6 +176,7 @@ class _AppShellState extends State<AppShell> {
                 title: book?.title ?? '',
                 text: book?.text ?? '',
               ),
+          suggestedTitle: suggestedTitle,
           initialCategory: book?.category ?? '',
           examples: [
             if (creating)
@@ -188,9 +194,12 @@ class _AppShellState extends State<AppShell> {
                 title,
                 text,
                 category: category,
+                automaticTitle: title.isEmpty
+                    ? strings.numberedDocumentTitle
+                    : null,
               );
               documentId = stored.id;
-              return stored.updatedAt;
+              return (title: stored.title, updatedAt: stored.updatedAt);
             }
 
             var updatedAt = now;
@@ -208,7 +217,7 @@ class _AppShellState extends State<AppShell> {
                 updatedAt: now,
               );
             });
-            return updatedAt;
+            return (title: title, updatedAt: updatedAt);
           },
           onClose: () => navigator.pop(),
         ),
@@ -224,6 +233,7 @@ class _AppShellState extends State<AppShell> {
     String title,
     String text, {
     String category = '',
+    String Function(int)? automaticTitle,
   }) => _libraryStore.add(
     LibraryBook(
       id: '',
@@ -235,6 +245,7 @@ class _AppShellState extends State<AppShell> {
       category: category,
       addedAt: DateTime.now(),
     ),
+    automaticTitle: automaticTitle,
   );
 
   Future<void> _showDocumentActions() async {
@@ -315,15 +326,23 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _playHomeText(String text) async {
-    final title = String.fromCharCodes(
+    final legacyTitle = String.fromCharCodes(
       text.trim().split('\n').first.trim().runes.take(80),
     );
     try {
       await _libraryStore.load();
       if (!mounted || widget.playback?.isSwitchingEngine == true) return;
-      final book =
-          _libraryStore.findDocument(title, text) ??
-          await _addDocument(title, text);
+      final strings = AppStrings(widget.localeController.value);
+      final existing = _libraryStore.books.where((book) {
+        return book.text == text &&
+            (book.title == legacyTitle ||
+                AppStrings.documentNumber(book.title) != null);
+      }).firstOrNull;
+      final book = existing ?? await _addDocument(
+        '',
+        text,
+        automaticTitle: strings.numberedDocumentTitle,
+      );
       if (mounted) _playDocument(book);
     } catch (_) {
       if (!mounted) return;

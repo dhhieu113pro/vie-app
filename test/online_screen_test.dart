@@ -94,7 +94,10 @@ class RecordingStore extends LibraryStore {
   List<LibraryBook> get books => added;
 
   @override
-  Future<LibraryBook> add(LibraryBook book) async {
+  Future<LibraryBook> add(
+    LibraryBook book, {
+    String Function(int)? automaticTitle,
+  }) async {
     added.add(book);
     return book;
   }
