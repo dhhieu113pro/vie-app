@@ -61,7 +61,11 @@ void main() {
     await tester.tap(privacy);
     await tester.pumpAndSettle();
     expect(find.text('Privacy policy'), findsOneWidget);
-    expect(find.textContaining('produces speech on your device'), findsOneWidget);
+    expect(find.text('Offline reading'), findsOneWidget);
+    final catalog = find.byKey(const Key('privacy-engine-catalog'));
+    await tester.scrollUntilVisible(catalog, 200);
+    expect(find.text('https://termux.io.vn/tts-engine/v1.json'), findsOneWidget);
+    expect(find.textContaining('Community'), findsNothing);
     Navigator.of(tester.element(find.text('Privacy policy'))).pop();
     await tester.pumpAndSettle();
 
@@ -76,6 +80,20 @@ void main() {
     await tester.tap(find.text('Software licenses'));
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    locale.setLocale(const Locale('vi'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(privacy);
+    await tester.tap(privacy);
+    await tester.pumpAndSettle();
+    expect(find.text('Chính sách quyền riêng tư'), findsOneWidget);
+    expect(find.text('Đọc ngoại tuyến'), findsOneWidget);
+    await tester.scrollUntilVisible(catalog, 200);
+    expect(find.text('Danh mục tệp bộ đọc'), findsOneWidget);
   });
 
   testWidgets('settings shows grouped navigation rows', (tester) async {

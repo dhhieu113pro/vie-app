@@ -15,11 +15,13 @@ class EnginePackDownloadClient implements ModelDownloadClient {
     this.cachePath,
     bool useHostedPacks = true,
   }) : manifest = useHostedPacks
-           ? manifest ?? Uri.https('termux.io.vn', '/tts-engine/v1.json')
+           ? manifest ?? catalogUrl
            : null,
        _artworkManifest = useHostedPacks && manifest == null
            ? Uri.https('termux.io.vn', '/tts-engine/v2.json')
            : null;
+
+  static final catalogUrl = Uri.https('termux.io.vn', '/tts-engine/v1.json');
 
   final String root;
   final EnginePack pack;

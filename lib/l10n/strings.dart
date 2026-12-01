@@ -77,10 +77,13 @@ class AppStrings {
   String get syncBackup => _t('syncBackup');
   String get privacy => _t('privacy');
   String get privacyPolicy => _t('privacyPolicy');
-  String get privacyLocal => _t('privacyLocal');
-  String get privacyNetwork => _t('privacyNetwork');
-  String get privacyDeletion => _t('privacyDeletion');
-  String get privacyContact => _t('privacyContact');
+  List<(String, String)> get privacySections => [
+    for (final section in ['Offline', 'Local', 'Network', 'Sharing', 'Deletion', 'Contact'])
+      (_t('privacy${section}Title'), _t('privacy$section')),
+  ];
+  String get privacyEngineDownloads => _t('privacyEngineDownloads');
+  String get privacyEngineCatalog => _t('privacyEngineCatalog');
+  String get privacyLinkFailed => _t('privacyLinkFailed');
   String get openSourceCredits => _t('openSourceCredits');
   String get engineCredits => _t('engineCredits');
   String get thirdPartyNotices => _t('thirdPartyNotices');
@@ -379,14 +382,27 @@ const Map<String, String> _enStrings = {
   'syncBackup': 'Sync, backup & storage',
   'privacy': 'Privacy',
   'privacyPolicy': 'Privacy policy',
+  'privacyOfflineTitle': 'Offline reading',
+  'privacyOffline':
+      'This policy covers the standard Vie - AI Voices app. After you install a reading engine, Vie can turn typed, pasted, and imported text into speech and play it without an internet connection. Document text and the audio generated from it stay on your device during synthesis. You can read and listen without creating an account.',
+  'privacyLocalTitle': 'Information kept on your device',
   'privacyLocal':
-      'Vie - AI Voices processes documents and produces speech on your device. Documents, reading history, settings and generated audio are stored in the app. Where voice cloning is available, samples are processed on your device.',
+      'Vie stores your library, reading progress, preferences, selected voices, installed models, and generated audio in app storage. When you import a file or paste text, Vie reads the file or text you choose. On platforms where custom voice creation is available, the samples you choose and the resulting voice profile are processed locally.',
+  'privacyNetworkTitle': 'Engine downloads and asset sources',
   'privacyNetwork':
-      'Vie connects to model hosts to download engines. A download request exposes your IP address and request information to the host. If Community is enabled, browsing and streaming also contact the catalog and media hosts.',
+      'Downloading or resuming an engine requires internet access. Vie uses HTTPS to fetch the engine and voice files from the Vie catalog at termux.io.vn and its GitHub download links. Vie can also fetch pinned model files from Hugging Face or GitHub. These services and their delivery providers receive your IP address and ordinary request details such as the file requested and the time of the request. Their own privacy policies govern their handling of those details. Your documents, voice samples, and generated audio stay on your device during these downloads. Vie checks ZIP archives against the SHA-256 checksums listed in the catalog before installing them. Use the in-app installer to get the files for your version of Vie.',
+  'privacySharingTitle': 'Sharing, exports, and backups',
+  'privacySharing':
+      'If you export audio or use the system share sheet, Vie sends a copy to the location or app you choose. That destination may keep or upload the copy according to its own settings and policies. Your operating system may also back up or transfer eligible app data according to your device settings.',
+  'privacyDeletionTitle': 'Retention and deletion',
   'privacyDeletion':
-      'You can delete documents in the library and clear generated audio in Settings. Exporting or sharing sends a copy to the destination you choose. Your operating system may back up eligible app data using your device settings.',
+      'Vie keeps saved documents and preferences in app storage until you delete them or clear the app’s data. Delete individual documents in the library and remove generated audio in Settings, under Storage. Clearing app data or removing the app normally removes its local data. Copies you export or back up are managed separately by their destination or backup provider.',
+  'privacyContactTitle': 'Privacy questions and updates',
   'privacyContact':
-      'For privacy questions, use the developer contact in the Vie listing on Google Play.',
+      'Use the developer contact in the Vie - AI Voices listing on Google Play for questions about this policy or how Vie handles data. Review this page when you update Vie for the policy that applies to your version.',
+  'privacyEngineDownloads': 'Download engine assets',
+  'privacyEngineCatalog': 'Engine asset catalog',
+  'privacyLinkFailed': 'Could not open the engine download link.',
   'openSourceCredits': 'Open source credits',
   'engineCredits':
       'Vie uses VieNeu by Phạm Nguyễn Ngọc Bảo and contributors, Kokoro by hexgrad and ONNX Community, and Supertonic by Supertone.',
@@ -656,14 +672,27 @@ const Map<String, String> _viStrings = {
   'syncBackup': 'Đồng bộ, sao lưu & lưu trữ',
   'privacy': 'Quyền riêng tư',
   'privacyPolicy': 'Chính sách quyền riêng tư',
+  'privacyOfflineTitle': 'Đọc ngoại tuyến',
+  'privacyOffline':
+      'Chính sách này áp dụng cho bản tiêu chuẩn của Vie - AI Voices. Sau khi cài đặt bộ đọc, bạn có thể dùng Vie để chuyển văn bản đã nhập, dán hoặc nhập từ tệp thành giọng nói và nghe khi không có mạng. Văn bản và âm thanh được tạo vẫn ở trên thiết bị trong quá trình tổng hợp. Bạn có thể đọc và nghe mà không cần tạo tài khoản.',
+  'privacyLocalTitle': 'Thông tin lưu trên thiết bị',
   'privacyLocal':
-      'Vie - AI Voices xử lý tài liệu và tạo giọng đọc trên thiết bị. Ứng dụng lưu tài liệu, lịch sử đọc, cài đặt và âm thanh đã tạo. Nếu có tính năng nhân bản giọng nói, mẫu giọng được xử lý trên thiết bị.',
+      'Vie lưu thư viện, tiến độ đọc, tùy chọn, giọng đã chọn, mô hình đã cài đặt và âm thanh đã tạo trong bộ nhớ ứng dụng. Khi bạn nhập tệp hoặc dán văn bản, Vie đọc tệp hoặc nội dung bạn chọn. Trên các nền tảng có hỗ trợ tạo giọng riêng, mẫu giọng bạn chọn và hồ sơ giọng tạo ra được xử lý trên thiết bị.',
+  'privacyNetworkTitle': 'Tải bộ đọc và nguồn tệp mô hình',
   'privacyNetwork':
-      'Vie kết nối với máy chủ cung cấp mô hình để tải bộ đọc. Máy chủ nhận địa chỉ IP và thông tin yêu cầu tải. Khi bật Cộng đồng, việc duyệt hoặc phát nội dung sẽ kết nối với máy chủ danh mục và âm thanh.',
+      'Việc tải hoặc tiếp tục tải bộ đọc cần có Internet. Vie dùng HTTPS để tải tệp bộ đọc và giọng từ danh mục Vie trên termux.io.vn và các liên kết tải xuống trên GitHub. Vie cũng có thể tải tệp mô hình ở phiên bản cố định từ Hugging Face hoặc GitHub. Các dịch vụ này và nhà cung cấp phân phối của họ nhận địa chỉ IP cùng thông tin yêu cầu thông thường như tên tệp và thời điểm tải. Việc xử lý thông tin đó tuân theo chính sách quyền riêng tư của từng dịch vụ. Tài liệu, mẫu giọng và âm thanh đã tạo vẫn ở trên thiết bị trong quá trình tải. Trước khi cài, Vie đối chiếu mã SHA-256 của các tệp ZIP với mã trong danh mục. Hãy dùng trình tải trong ứng dụng để nhận đúng tệp cho phiên bản Vie bạn đang dùng.',
+  'privacySharingTitle': 'Chia sẻ, xuất tệp và sao lưu',
+  'privacySharing':
+      'Khi bạn xuất âm thanh hoặc dùng tính năng chia sẻ của hệ thống, Vie gửi một bản sao đến vị trí hoặc ứng dụng bạn chọn. Nơi nhận có thể lưu hoặc tải bản sao lên mạng theo tùy chọn và chính sách của họ. Hệ điều hành cũng có thể sao lưu hoặc chuyển dữ liệu ứng dụng đủ điều kiện theo cài đặt thiết bị.',
+  'privacyDeletionTitle': 'Lưu giữ và xóa dữ liệu',
   'privacyDeletion':
-      'Bạn có thể xóa tài liệu trong thư viện và xóa âm thanh đã tạo trong Cài đặt. Khi xuất hoặc chia sẻ, một bản sao được gửi đến nơi bạn chọn. Hệ điều hành có thể sao lưu dữ liệu đủ điều kiện theo cài đặt thiết bị.',
+      'Vie giữ tài liệu đã lưu và tùy chọn trong bộ nhớ ứng dụng cho đến khi bạn xóa chúng hoặc xóa dữ liệu ứng dụng. Bạn có thể xóa từng tài liệu trong thư viện và xóa âm thanh đã tạo trong phần Bộ nhớ của Cài đặt. Việc xóa dữ liệu hoặc gỡ ứng dụng thường sẽ xóa dữ liệu được lưu trên thiết bị. Bản sao đã xuất hoặc sao lưu do nơi lưu hoặc dịch vụ sao lưu quản lý riêng.',
+  'privacyContactTitle': 'Liên hệ và cập nhật chính sách',
   'privacyContact':
-      'Nếu có câu hỏi về quyền riêng tư, hãy liên hệ với nhà phát triển qua trang Vie trên Google Play.',
+      'Nếu có câu hỏi về chính sách hoặc cách Vie xử lý dữ liệu, hãy dùng thông tin liên hệ của nhà phát triển trong trang Vie - AI Voices trên Google Play. Khi cập nhật Vie, bạn có thể xem lại trang này để biết chính sách áp dụng cho phiên bản đang dùng.',
+  'privacyEngineDownloads': 'Tải tệp bộ đọc',
+  'privacyEngineCatalog': 'Danh mục tệp bộ đọc',
+  'privacyLinkFailed': 'Không thể mở liên kết tải bộ đọc.',
   'openSourceCredits': 'Ghi công mã nguồn mở',
   'engineCredits':
       'Vie sử dụng VieNeu của Phạm Nguyễn Ngọc Bảo và các cộng tác viên, Kokoro của hexgrad và ONNX Community, cùng Supertonic của Supertone.',
