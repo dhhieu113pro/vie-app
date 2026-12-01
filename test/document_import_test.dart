@@ -77,6 +77,50 @@ void main() {
     },
   );
 
+  test('EPUB finds numbered chapters inside one spine item', () {
+    final book = buildBook(
+      filename: 'book.epub',
+      bytes: _epub(
+        '<title>Example</title><p>Front matter</p>'
+        '<p>Chapter 1</p><p>Mr. Bennet arrived.</p>'
+        '<p>Chapter <em>2</em></p><p>It worked.</p>',
+        {
+          'META-INF/container.xml':
+              '<container><rootfile full-path="OEBPS/book.opf"/></container>',
+          'OEBPS/book.opf':
+              '<package><manifest><item id="book" href="ch1.xhtml"/>'
+              '</manifest><spine><itemref idref="book"/></spine></package>',
+        },
+      ),
+      sourcePath: '',
+    );
+    expect(book.parts.map((part) => part.title), [
+      'Example',
+      'Chapter 1',
+      'Chapter 2',
+    ]);
+    expect(
+      book.text,
+      'Front matter\n\nChapter 1\n\nMr. Bennet arrived.\n\nChapter 2\n\nIt worked.',
+    );
+    final chapterOne = book.parts[1];
+    expect(
+      book.text.substring(chapterOne.start, chapterOne.end),
+      'Chapter 1\n\nMr. Bennet arrived.',
+    );
+  });
+
+  test('EPUB keeps a list of adjacent chapter labels together', () {
+    final book = buildBook(
+      filename: 'book.epub',
+      bytes: _epub(
+        '<p>Contents</p><p>Chapter 1</p><p>Chapter 2</p><p>About this book.</p>',
+      ),
+      sourcePath: '',
+    );
+    expect(book.parts, hasLength(1));
+  });
+
   test('corrupt epub yields no text', () {
     expect(extractText(filename: 'bad.epub', bytes: [1, 2, 3]), '');
   });

@@ -77,7 +77,7 @@ void main() {
     expect(store.books.single.updatedAt.isAfter(book.updatedAt), isTrue);
     expect(date, findsNothing);
   });
-  testWidgets('PDF pages prepare audio independently and keep the full book editable', (
+  testWidgets('PDF playback advances through pages and keeps the full book editable', (
     tester,
   ) async {
     final store = LibraryStore(FakeLibraryStorage());
@@ -98,9 +98,10 @@ void main() {
       ],
     ));
     final synthesis = FakeSynthesisClient();
+    final audio = FakeAudioSink();
     final playback = PlaybackController(
       synthesis: synthesis,
-      audio: FakeAudioSink(),
+      audio: audio,
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
     );
@@ -127,9 +128,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(secondPage), findsOneWidget);
     expect(synthesis.calls, isEmpty);
-    await tester.tap(find.byKey(const Key('player-toggle')));
+    await tester.tap(find.byTooltip('Pages'));
     await tester.pumpAndSettle();
-    expect(synthesis.calls, [secondPage]);
+    await tester.tap(find.text('Page 1'));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const Key('player-toggle'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(synthesis.calls, [firstPage]);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    audio.emitCompleted();
+    await tester.pumpAndSettle();
+    expect(playback.documentPart?.number, 1);
+    expect(synthesis.calls, [firstPage]);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    audio.emitCompleted();
+    await tester.pumpAndSettle();
+    expect(playback.isPlaying, isTrue);
+    expect(find.text(secondPage), findsOneWidget);
+    expect(find.text('Page 2'), findsOneWidget);
+    expect(synthesis.calls, [firstPage, secondPage]);
+
+    audio.emitCompleted();
+    await tester.pumpAndSettle();
+    expect(playback.isPlaying, isFalse);
+    expect(playback.documentPart?.number, 2);
+    expect(synthesis.calls, [firstPage, secondPage]);
     expect(playback.text, book.text);
 
     await tester.tap(find.byKey(const Key('player-edit')));
