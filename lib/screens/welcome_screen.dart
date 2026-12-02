@@ -196,12 +196,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget _engineTile(AppStrings s, ReaderEngine engine) {
     final ready = _installed.contains(engine);
     final pack = EnginePack.forEngine(engine);
-    final language = engine.isVieNeu ? s.languageVi : s.languageEn;
     return RadioListTile<ReaderEngine>(
       key: Key('welcome-engine-${engine.name}'),
       value: engine,
       title: Text(pack.label),
-      subtitle: Text(ready ? '$language · ${s.downloadReady}' : language),
+      subtitle: Text(
+        ready ? '${s.engineUsage(engine)} · ${s.downloadReady}' : s.engineUsage(engine),
+      ),
       enabled: !_busy && !_progress.isActive,
       secondary: ready
           ? const Icon(Icons.check_circle_outline)
@@ -235,7 +236,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             dense: true,
             leading: Icon(ready ? Icons.check_circle_outline : Icons.download),
             title: Text(EnginePack.forEngine(_selected).label),
-            subtitle: Text(ready ? phase : '$phase · $percent%'),
+            subtitle: Text(
+              '${s.engineUsage(_selected)}\n${ready ? phase : '$phase · $percent%'}',
+            ),
             trailing: pause || resume
                 ? IconButton(
                     key: Key(

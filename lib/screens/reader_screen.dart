@@ -10,6 +10,7 @@ import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/audio_export_dialog.dart';
 import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
+import 'package:vie_app/widgets/document_favorite_button.dart';
 import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/section_status.dart';
@@ -36,6 +37,9 @@ class ReaderScreen extends StatefulWidget {
     this.onPreparePlayback,
     this.onSave,
     this.onClose,
+    this.document,
+    this.documentChanges,
+    this.onToggleFavorite,
   });
 
   final Locale locale;
@@ -58,6 +62,9 @@ class ReaderScreen extends StatefulWidget {
     String category,
   )? onSave;
   final VoidCallback? onClose;
+  final LibraryBook? Function()? document;
+  final Listenable? documentChanges;
+  final ValueChanged<LibraryBook>? onToggleFavorite;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -292,10 +299,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: playback == null
+          child: playback == null && widget.documentChanges == null
               ? _static(s)
               : ListenableBuilder(
-                  listenable: playback,
+                  listenable: Listenable.merge([playback, widget.documentChanges]),
                   builder: (context, _) => _static(s),
                 ),
         ),
@@ -407,6 +414,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (widget.document?.call() case final book?
+              when !_editing && widget.onToggleFavorite != null)
+            DocumentFavoriteButton(
+              key: const Key('reader-heart'),
+              favorite: book.favorite,
+              strings: s,
+              onPressed: () => widget.onToggleFavorite!(book),
+            ),
           if (_editing)
             TextButton(
               key: const Key('reader-done'),

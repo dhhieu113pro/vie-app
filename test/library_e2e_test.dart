@@ -51,13 +51,26 @@ void main() {
     await tester.pumpAndSettle();
     final date = find.text('2 giờ trước');
     expect(date, findsOneWidget);
-    await tester.tap(find.byKey(const Key('library-card-b1')));
+    final card = find.byKey(const Key('library-card-b1'));
+    await tester.tap(find.byKey(const Key('library-heart-b1')));
+    await tester.pumpAndSettle();
+    expect(store.books.single.favorite, isTrue);
+    await tester.tap(find.byKey(const Key('library-favorites-filter')));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    await tester.tap(card);
     await tester.pumpAndSettle();
 
     expect(date, findsOneWidget);
     final editor = find.byKey(const Key('reader-editor'));
     expect(editor, findsNothing);
     expect(find.byType(PlayerScreen), findsOneWidget);
+    final heart = find.byKey(const Key('player-heart'));
+    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite)), findsOneWidget);
+    await tester.tap(heart);
+    await tester.pumpAndSettle();
+    expect(store.books.single.favorite, isFalse);
+    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite_border)), findsOneWidget);
     expect(playback.isPlaying, isFalse);
     expect(find.text(book.title), findsOneWidget);
     expect(find.text(book.text), findsOneWidget);

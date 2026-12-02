@@ -190,7 +190,17 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
             key: Key('voice-engine-${choice.name}'),
             value: choice,
             checked: choice == engine,
-            child: Text(strings.engineWithLanguage(choice)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(strings.engineWithLanguage(choice)),
+                if (choice == ReaderEngine.supertonic)
+                  Text(
+                    strings.engineUsage(choice),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
           ),
       ],
       child: tile,
