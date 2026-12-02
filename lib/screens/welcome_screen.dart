@@ -218,6 +218,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         : switch ((status.state, status.phase)) {
             ('downloading', 'resuming') => s.downloadResuming,
             ('downloading', 'voices') => s.downloadVoices,
+            ('applying', 'downloaded') => s.downloadAwaitingInstall,
             ('applying', 'verifying') => s.downloadVerifying,
             ('applying', _) => s.downloadExtracting,
             ('cancelled' || 'error', _) => s.downloadInterrupted,

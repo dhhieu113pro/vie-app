@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'package:vie_app/services/app_preferences.dart';
 import 'package:vie_app/services/app_storage.dart';
 import 'package:vie_app/services/engine_pack_download.dart';
 import 'package:vie_app/services/engine_packs.dart';
+import 'package:vie_app/services/ios_engine_archives.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/library_store.dart';
@@ -170,8 +172,22 @@ Future<App> _loadApp(DateTime startedAt) async {
       ? AndroidEngineDownloadClient(root, pack)
       : localDownloads.putIfAbsent(
           pack.engine,
-          () => EnginePackDownloadClient(root: root, pack: pack),
+          () => EnginePackDownloadClient(
+            root: root,
+            pack: pack,
+            iosArchives: Platform.isIOS ? const IosEngineArchives() : null,
+            canInstall: () =>
+                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+          ),
         );
+
+  if (Platform.isIOS) {
+    await Future.wait([
+      for (final engine in EnginePack.downloadableEngines)
+        (downloadClient(EnginePack.forEngine(engine)) as EnginePackDownloadClient)
+            .restore(),
+    ]);
+  }
 
   Future<void> prepareEngineDeletion(ReaderEngine engine) async {
     for (final candidate in EnginePack.downloadableEngines) {

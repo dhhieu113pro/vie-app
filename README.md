@@ -64,6 +64,12 @@ are unsigned when `android/key.properties` is absent, including in CI.
 
 ## iOS
 
+On iPhone, Vie can transfer an engine’s model and voices while the screen is
+locked or another app is open. Reopen Vie to see current progress and finish
+verifying and installing the engine. If you force-quit Vie, iOS stops background
+transfers; reopen Vie and use Resume. If the hosted archive catalog is
+unavailable, the individual-file fallback still runs in the foreground only.
+
 Use macOS with Xcode, Flutter, Rust, and CMake. An Apple Silicon Mac can
 build and run the ARM64 iPhone simulator. The setup script fetches a pinned
 Vie checkout and uses its build script to stage two items in

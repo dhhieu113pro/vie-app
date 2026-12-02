@@ -195,6 +195,7 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
       ('downloading', 'resuming') => s.downloadResuming,
       ('downloading', 'voices') => s.downloadVoices,
       ('downloading', _) => s.downloadInProgress,
+      ('applying', 'downloaded') => s.downloadAwaitingInstall,
       ('applying', 'verifying') => s.downloadVerifying,
       ('applying', _) => s.downloadExtracting,
       ('cancelled' || 'error', _) => s.downloadInterrupted,

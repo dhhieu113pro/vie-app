@@ -691,6 +691,20 @@ class _AppShellState extends State<AppShell> {
     return true;
   }
 
+  Future<(ReaderEngine, DownloadStatus)?> _pendingIosDownload() async {
+    final create = widget.createDownloadClient;
+    if (create == null) return null;
+    (ReaderEngine, DownloadStatus)? interrupted;
+    for (final engine in EnginePack.downloadableEngines) {
+      final status = await create(EnginePack.forEngine(engine)).status();
+      if (status.isActive) return (engine, status);
+      if (status.state == 'cancelled' || status.state == 'error') {
+        interrupted ??= (engine, status);
+      }
+    }
+    return interrupted;
+  }
+
   WelcomeScreen _welcome(Future<bool> Function(ReaderEngine) onContinue) =>
       WelcomeScreen(
         locale: widget.localeController.value,
@@ -706,6 +720,8 @@ class _AppShellState extends State<AppShell> {
         loadEngines: widget.loadEngines,
         readPending: Platform.isAndroid
             ? AndroidEngineDownloadClient.pendingStatus
+            : Platform.isIOS
+            ? _pendingIosDownload
             : null,
         onInstalled: _recordInstalledExample,
         onContinue: onContinue,

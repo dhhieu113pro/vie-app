@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'engine_pack_zip.dart';
 import 'engine_packs.dart';
+import 'ios_engine_archives.dart';
 import 'model_download.dart';
 import 'voice_profiles.dart';
 
@@ -13,6 +15,8 @@ class EnginePackDownloadClient implements ModelDownloadClient {
     required this.pack,
     Uri? manifest,
     this.cachePath,
+    this.iosArchives,
+    this.canInstall,
     bool useHostedPacks = true,
   }) : manifest = useHostedPacks
            ? manifest ?? catalogUrl
@@ -28,9 +32,60 @@ class EnginePackDownloadClient implements ModelDownloadClient {
   final Uri? manifest;
   final Uri? _artworkManifest;
   final String? cachePath;
+  final IosEngineArchives? iosArchives;
+  final bool Function()? canInstall;
   Directory get _cache => Directory(
     '${cachePath ?? '$root/.engine-downloads'}/${pack.engine.modelId}',
   );
+
+  File get _journal => File('${_cache.path}/ios-transfer.json');
+  List<EnginePackZip>? _pendingZips;
+
+  /// Reconnect without starting new work, including when iOS relaunched Vie.
+  Future<void> restore() async {
+    if (iosArchives == null || !await _journal.exists()) return;
+    try {
+      final data = jsonDecode(await _journal.readAsString()) as Map<String, dynamic>;
+      final zips = [
+        for (final entry in data['archives'] as List)
+          EnginePackZip(Uri.parse(entry['url'] as String), entry['bytes'] as int,
+              entry['digest'] as String),
+      ];
+      final count = pack.assets.any((asset) => asset.isVoice) ? 2 : 1;
+      if (zips.length != count ||
+          zips.any((zip) => zip.uri.scheme != 'https' || !zip.uri.hasAuthority ||
+              zip.bytes <= 0 || !RegExp(r'^[a-f0-9]{64}$').hasMatch(zip.digest))) {
+        throw const FormatException('Invalid saved engine archives');
+      }
+      _pendingZips = zips;
+      _totalBytes = zips.fold(0, (total, zip) => total + zip.bytes);
+      _doneBytes = (data['bytes'] as int? ?? 0).clamp(0, _totalBytes);
+      if (data['active'] == true) {
+        _begin(reattach: true);
+      } else {
+        _status = _snapshot('cancelled');
+      }
+    } on Exception {
+      // Corrupt or inaccessible state must not prevent startup or a new attempt.
+    } on TypeError {
+      // An older or corrupt journal may not have the current schema.
+    }
+  }
+
+  Future<void> _saveJob(List<EnginePackZip> zips, {required bool active}) async {
+    final journal = _journal;
+    await journal.parent.create(recursive: true);
+    final temp = File('${journal.path}.tmp');
+    await temp.writeAsString(jsonEncode({
+      'active': active,
+      'bytes': _doneBytes,
+      'archives': [
+        for (final zip in zips)
+          {'url': zip.uri.toString(), 'bytes': zip.bytes, 'digest': zip.digest},
+      ],
+    }), flush: true);
+    await temp.rename(journal.path);
+  }
 
   DownloadStatus _status = const DownloadStatus();
   HttpClient? _http;
@@ -46,17 +101,21 @@ class EnginePackDownloadClient implements ModelDownloadClient {
   Future<DownloadStatus> status() async => _status;
 
   @override
-  Future<void> start() async {
+  Future<void> start() async => _begin();
+
+  void _begin({bool reattach = false}) {
     if (_worker != null) return;
     _cancelled = false;
-    _doneBytes = 0;
-    _totalBytes = manifest == null ? pack.totalBytes : pack.downloadBytes;
+    final pending = _pendingZips;
+    if (pending == null) _doneBytes = 0;
+    _totalBytes = pending?.fold<int>(0, (total, zip) => total + zip.bytes) ??
+        (manifest == null ? pack.totalBytes : pack.downloadBytes);
     _phase = 'model';
     _currentFile = '';
     _status = _snapshot('downloading');
     final http = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     _http = http;
-    _worker = _download(http);
+    _worker = _download(http, reattach: reattach);
   }
 
   @override
@@ -80,7 +139,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
         message: message,
       );
 
-  Future<void> _download(HttpClient http) async {
+  Future<void> _download(HttpClient http, {required bool reattach}) async {
     try {
       final missing = <EngineAsset>[];
       for (final asset in pack.assets) {
@@ -92,9 +151,9 @@ class EnginePackDownloadClient implements ModelDownloadClient {
       if (missing.isEmpty) {
         _doneBytes = _totalBytes;
       } else {
-        List<EnginePackZip>? zips;
+        var zips = _pendingZips;
         for (final uri in [_artworkManifest, manifest].whereType<Uri>()) {
-          if (_cancelled) break;
+          if (_cancelled || zips != null) break;
           try {
             zips = await EnginePackZip.lookup(http, uri, pack);
             if (zips != null) break;
@@ -106,11 +165,21 @@ class EnginePackDownloadClient implements ModelDownloadClient {
         }
         if (!_cancelled) {
           if (zips != null) {
-            await _installZips(http, zips);
+            if (iosArchives == null) {
+              final drafts = await _transferZips(http, zips);
+              if (!_cancelled) await _installZips(zips, drafts);
+            } else {
+              final drafts = await _transferIosZips(zips, reattach: reattach);
+              if (!_cancelled) await _installZips(zips, drafts);
+            }
           } else {
             await _downloadFiles(http);
           }
         }
+      }
+      if (iosArchives != null && !_cancelled && _pendingZips != null) {
+        if (await _journal.exists()) await _journal.delete();
+        _pendingZips = null;
       }
       _status = _snapshot(_cancelled ? 'cancelled' : 'ready');
     } catch (error) {
@@ -118,6 +187,15 @@ class EnginePackDownloadClient implements ModelDownloadClient {
           ? _snapshot('cancelled')
           : _snapshot('error', message: '$error');
     } finally {
+      final pending = _pendingZips;
+      if (iosArchives != null && _cancelled && pending != null) {
+        try {
+          await _saveJob(pending, active: false);
+          await iosArchives!.pause(pack.engine.modelId, pending);
+        } on Exception catch (error) {
+          _status = _snapshot('error', message: '$error');
+        }
+      }
       http.close(force: true);
       _http = null;
       _worker = null;
@@ -139,14 +217,14 @@ class EnginePackDownloadClient implements ModelDownloadClient {
     }
   }
 
-  Future<void> _installZips(HttpClient http, List<EnginePackZip> zips) async {
+  Future<List<File>> _transferZips(HttpClient http, List<EnginePackZip> zips) async {
     final cache = _cache;
     await cache.create(recursive: true);
     _totalBytes = zips.fold(0, (total, zip) => total + zip.bytes);
     final drafts = <File>[];
     var completed = 0;
     for (final (index, zip) in zips.indexed) {
-      if (_cancelled) return;
+      if (_cancelled) break;
       final downloadPhase = index == 0 ? 'archive' : 'voices';
       final draft = File('${cache.path}/${zip.digest}.zip.part');
       drafts.add(draft);
@@ -168,13 +246,71 @@ class EnginePackDownloadClient implements ModelDownloadClient {
       );
       completed += zip.bytes;
     }
+    return drafts;
+  }
+
+  Future<List<File>> _transferIosZips(
+    List<EnginePackZip> zips, {
+    required bool reattach,
+  }) async {
+    final client = iosArchives!;
+    final modelId = pack.engine.modelId;
+    _pendingZips = zips;
+    _totalBytes = zips.fold(0, (total, zip) => total + zip.bytes);
+    if (!reattach) {
+      await _saveJob(zips, active: true);
+      if (!_cancelled) await client.start(modelId, zips);
+    }
+    var missingPolls = 0;
+    while (!_cancelled) {
+      final progress = await client.progress(modelId, zips);
+      if (progress.length != zips.length) {
+        throw const ModelDownloadException('Incomplete engine transfer status');
+      }
+      final drafts = <File>[];
+      var done = 0;
+      String? error;
+      var missingTask = false;
+      for (final (index, item) in progress.indexed) {
+        if (item['path'] case final String path) {
+          drafts.add(File(path));
+          done += zips[index].bytes;
+        } else if (item['running'] == true) {
+          done += (item['bytes'] as int? ?? 0).clamp(0, zips[index].bytes);
+        } else {
+          missingTask = true;
+          error ??= item['error'] as String?;
+        }
+      }
+      _doneBytes = done;
+      if (error != null) throw ModelDownloadException(error);
+      // A task can briefly disappear from the session before its file callback.
+      missingPolls = missingTask ? missingPolls + 1 : 0;
+      if (missingPolls >= 3) {
+        throw const ModelDownloadException('Engine transfer stopped. Tap Resume to retry.');
+      }
+      if (drafts.length == zips.length) {
+        _phase = 'downloaded';
+        _status = _snapshot('applying');
+        if (canInstall?.call() != false) return drafts;
+      } else {
+        _phase = 'model';
+        _status = _snapshot('downloading');
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return const [];
+  }
+
+  Future<void> _installZips(List<EnginePackZip> zips, List<File> drafts) async {
+    final cache = _cache;
     if (_cancelled) return;
     _phase = 'verifying';
     _status = _snapshot('applying');
     for (final (index, zip) in zips.indexed) {
       if (_cancelled) return;
       final draft = drafts[index];
-      if (!await zip.verify(draft)) {
+      if (await draft.length() != zip.bytes || !await zip.verify(draft)) {
         await draft.delete();
         throw const FormatException('Engine archive checksum mismatch');
       }
