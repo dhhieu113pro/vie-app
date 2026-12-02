@@ -33,7 +33,26 @@ import UIKit
     UIApplication.shared.isIdleTimerDisabled = notification.name == UIScene.didActivateNotification
   }
 
+  override func application(
+    _ application: UIApplication,
+    handleEventsForBackgroundURLSession identifier: String,
+    completionHandler: @escaping () -> Void
+  ) {
+    guard identifier == EngineArchiveTransfers.sessionID else {
+      super.application(application, handleEventsForBackgroundURLSession: identifier,
+                        completionHandler: completionHandler)
+      return
+    }
+    EngineArchiveTransfers.shared.reconnect(completion: completionHandler)
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let transfers = FlutterMethodChannel(
+      name: "vie/ios-engine-archives", binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    transfers.setMethodCallHandler { call, result in
+      EngineArchiveTransfers.shared.handle(call, result: result)
+    }
   }
 }

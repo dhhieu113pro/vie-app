@@ -128,6 +128,7 @@ class _DownloadInitScreenState extends State<DownloadInitScreen> {
     final phase = switch ((_status.state, _status.phase)) {
       ('ready', _) => strings.downloadReady,
       ('error' || 'cancelled', _) => strings.downloadInterrupted,
+      ('applying', 'downloaded') => strings.downloadAwaitingInstall,
       ('applying', 'verifying') => strings.downloadVerifying,
       ('applying', _) => strings.downloadExtracting,
       ('downloading', 'resuming') => strings.downloadResuming,

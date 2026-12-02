@@ -230,6 +230,7 @@ class AppStrings {
   String get downloadVoices => _t('downloadVoices');
   String get downloadResuming => _t('downloadResuming');
   String get downloadVerifying => _t('downloadVerifying');
+  String get downloadAwaitingInstall => _t('downloadAwaitingInstall');
   String get downloadExtracting => _t('downloadExtracting');
   String get downloadReady => _t('downloadReady');
   String get downloadInterrupted => _t('downloadInterrupted');
@@ -534,6 +535,7 @@ const Map<String, String> _enStrings = {
   'downloadVoices': 'Downloading voices',
   'downloadResuming': 'Resuming from saved progress',
   'downloadVerifying': 'Verifying download…',
+  'downloadAwaitingInstall': 'Downloaded. Waiting to install…',
   'downloadExtracting': 'Extracting and installing…',
   'downloadReady': 'Engine installed',
   'downloadInterrupted': 'Download paused',
@@ -832,6 +834,7 @@ const Map<String, String> _viStrings = {
   'downloadVoices': 'Đang tải giọng đọc',
   'downloadResuming': 'Đang tiếp tục từ phần đã tải',
   'downloadVerifying': 'Đang kiểm tra bản tải xuống…',
+  'downloadAwaitingInstall': 'Đã tải xong. Đang chờ cài đặt…',
   'downloadExtracting': 'Đang giải nén và cài đặt…',
   'downloadReady': 'Đã cài đặt bộ đọc',
   'downloadInterrupted': 'Đã tạm dừng tải xuống',
