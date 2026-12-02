@@ -44,7 +44,7 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
               let key = entry["key"]!
               let file = try self.location(key)
               if FileManager.default.fileExists(atPath: file.path) { continue }
-              if let task = active.first(where: { $0.taskDescription == key }) {
+              if let task = active.first(where: { self.key(for: $0) == key }) {
                 if task.state == .suspended { task.resume() }
                 continue
               }
@@ -58,6 +58,12 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
                 task = self.session.downloadTask(with: URL(string: entry["url"]!)!)
               }
               task.taskDescription = key
+              do {
+                try key.write(to: self.taskRecord(task), atomically: true, encoding: .utf8)
+              } catch {
+                task.cancel()
+                throw error
+              }
               task.resume()
             }
             result(nil)
@@ -68,7 +74,7 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
               if FileManager.default.fileExists(atPath: file.path) {
                 return ["path": file.path]
               }
-              if let task = active.first(where: { $0.taskDescription == key }) {
+              if let task = active.first(where: { self.key(for: $0) == key }) {
                 return ["running": true, "bytes": max(0, task.countOfBytesReceived)]
               }
               let error = try? String(contentsOf: file.appendingPathExtension("error"), encoding: .utf8)
@@ -79,7 +85,7 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
             let group = DispatchGroup()
             let toPause = try active.compactMap { task -> (URLSessionDownloadTask, URL)? in
               guard let task = task as? URLSessionDownloadTask,
-                    let key = task.taskDescription, keys.contains(key) else { return nil }
+                    let key = self.key(for: task), keys.contains(key) else { return nil }
               return (task, try self.location(key).appendingPathExtension("resume"))
             }
             for (task, resume) in toPause {
@@ -103,7 +109,7 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
     downloadTask: URLSessionDownloadTask,
     didFinishDownloadingTo temporary: URL
   ) {
-    guard let key = downloadTask.taskDescription, let file = try? location(key) else { return }
+    guard let key = self.key(for: downloadTask), let file = try? location(key) else { return }
     guard let response = downloadTask.response as? HTTPURLResponse,
           response.statusCode == 200 || response.statusCode == 206 else {
       recordError("Engine download failed (HTTP \((downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0)).", at: file)
@@ -126,7 +132,10 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
   }
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    guard let error = error as NSError?, let key = task.taskDescription,
+    defer {
+      if let record = try? taskRecord(task) { try? FileManager.default.removeItem(at: record) }
+    }
+    guard let error = error as NSError?, let key = self.key(for: task),
           let file = try? location(key),
           !(error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled) else { return }
     if let data = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
@@ -141,13 +150,22 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
     completion?()
   }
 
+  private func taskRecord(_ task: URLSessionTask) throws -> URL {
+    try stagingDirectory().appendingPathComponent("task-\(task.taskIdentifier).key")
+  }
+
+  private func key(for task: URLSessionTask) -> String? {
+    let value = task.taskDescription ?? (try? String(contentsOf: taskRecord(task), encoding: .utf8))
+    guard let value = value, validKey(value) else { return nil }
+    return value
+  }
+
   private func validKey(_ key: String) -> Bool {
     key.range(of: #"^[a-zA-Z0-9_-]{1,64}/[a-f0-9]{64}$"#, options: .regularExpression) != nil
       && !key.contains(where: { $0.isWhitespace })
   }
 
-  private func location(_ key: String) throws -> URL {
-    precondition(validKey(key))
+  private func stagingDirectory() throws -> URL {
     let fm = FileManager.default
     var staging = try fm.url(
       for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
@@ -160,8 +178,13 @@ final class EngineArchiveTransfers: NSObject, URLSessionDownloadDelegate, @unche
       values.isExcludedFromBackup = true
       try staging.setResourceValues(values)
     }
-    let file = staging.appendingPathComponent(key, isDirectory: false)
-    try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+    return staging
+  }
+
+  private func location(_ key: String) throws -> URL {
+    precondition(validKey(key))
+    let file = try stagingDirectory().appendingPathComponent(key, isDirectory: false)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
                            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     return file
   }

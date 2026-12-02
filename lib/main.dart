@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show AppLifecycleState;
+import 'dart:ui' as ui show AppLifecycleState;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -177,7 +177,7 @@ Future<App> _loadApp(DateTime startedAt) async {
             pack: pack,
             iosArchives: Platform.isIOS ? const IosEngineArchives() : null,
             canInstall: () =>
-                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+                WidgetsBinding.instance.lifecycleState == ui.AppLifecycleState.resumed,
           ),
         );
 
