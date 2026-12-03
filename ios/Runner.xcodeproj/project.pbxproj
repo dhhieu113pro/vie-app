@@ -391,7 +391,7 @@
 				INFOPLIST_FILE = Runner/Info.plist;
 				ENABLE_DEBUG_DYLIB = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
+				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_reader_replay_key_v1,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -575,7 +575,7 @@
 				INFOPLIST_FILE = Runner/Info.plist;
 				ENABLE_DEBUG_DYLIB = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
+				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_reader_replay_key_v1,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -600,7 +600,7 @@
 				INFOPLIST_FILE = Runner/Info.plist;
 				ENABLE_DEBUG_DYLIB = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
+				OTHER_LDFLAGS = "$(inherited) -framework CoreML -framework Foundation -lc++ -lc -lm -liconv -lSystem -Wl,-export_dynamic,-u,_vieneu_reader_open,-u,_vieneu_reader_synthesize,-u,_vieneu_reader_stream_turbo,-u,_vieneu_reader_cancel_through,-u,_vieneu_reader_voices,-u,_vieneu_reader_enroll,-u,_vieneu_reader_replay_key_v1,-u,_vieneu_free \"$(SRCROOT)/Runner/Frameworks/$(PLATFORM_NAME)/libvieffi.a\"";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

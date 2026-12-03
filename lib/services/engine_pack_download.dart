@@ -6,6 +6,7 @@ import 'engine_pack_zip.dart';
 import 'engine_packs.dart';
 import 'ios_engine_archives.dart';
 import 'model_download.dart';
+import 'reader_replay.dart';
 import 'voice_profiles.dart';
 
 /// Installs an engine ZIP, falling back to pinned files when the ZIP is unavailable.
@@ -173,6 +174,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
               if (!_cancelled) await _installZips(zips, drafts);
             }
           } else {
+            await writeReaderReplayReceipt(Directory(root), pack.engine.modelId);
             await _downloadFiles(http);
           }
         }
@@ -342,6 +344,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
       }
       // Move the pack's readiness marker last, after all files are verified.
       _committing = true;
+      await writeReaderReplayReceipt(Directory(root), pack.engine.modelId);
       for (final path in [
         ...portraits,
         ...pack.assets.map((asset) => asset.path),
@@ -350,6 +353,11 @@ class EnginePackDownloadClient implements ModelDownloadClient {
         await target.parent.create(recursive: true);
         await File('${stage.path}/$path').rename(target.path);
       }
+      await writeReaderReplayReceipt(
+        Directory(root),
+        pack.engine.modelId,
+        verifiedDigests: [for (final zip in zips) zip.digest],
+      );
       for (final draft in drafts) {
         await draft.delete();
       }

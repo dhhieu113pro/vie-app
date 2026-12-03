@@ -10,6 +10,7 @@ import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/ios_engine_archives.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/reader_replay.dart';
 
 class _Transfers extends IosEngineArchives {
   int starts = 0;
@@ -123,6 +124,9 @@ void main() {
     expect(File('${root.path}/$weights').lengthSync(), 8);
     expect(File('${root.path}/$voice').lengthSync(), 2);
     expect(journal.existsSync(), isFalse);
+    final receipt = await readReaderReplayReceipt(root, pack.engine.modelId);
+    expect(receipt?.model, zips.first.digest);
+    expect(receipt?.voices, zips.last.digest);
   });
 
   test('resumes a stopped transfer as one batch and supports pausing', () async {

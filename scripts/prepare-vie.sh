@@ -2,7 +2,7 @@
 set -euo pipefail
 
 app=$(cd "$(dirname "$0")/.." && pwd)
-revision=3739eb6d0b9405552b42834fa6ac6228881bfa57
+revision=75951157e0962c94c3c58384f295a3b84ec7b601
 platform=${1:?usage: scripts/prepare-vie.sh android|ios-device|ios-simulator [native-directory]}
 native=${2:-}
 

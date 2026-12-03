@@ -59,6 +59,25 @@ class NativeReader {
     output,
   ]) as double;
 
+  /// Pure cache-key derivation; it does not start the synthesis isolate.
+  String? replayKey(Map<String, Object?> input) {
+    try {
+      return using((arena) {
+        final request = jsonEncode(input).toNativeUtf8(allocator: arena);
+        final key = _NativeBindings.replayKey(request);
+        if (key == nullptr) return null;
+        try {
+          return key.toDartString();
+        } finally {
+          _NativeBindings.free(key);
+        }
+      });
+    } on ArgumentError {
+      // Compatibility with manually staged older runtime binaries.
+      return null;
+    }
+  }
+
   Future<List<dynamic>> voices(String model) async =>
       jsonDecode(await _request('voices', [model]) as String) as List<dynamic>;
 
@@ -204,6 +223,12 @@ class _NativeBindings {
   static final enroll = _library.lookupFunction<_NativeEnroll, _DartEnroll>(
     'vieneu_reader_enroll',
   );
+  static final replayKey = _library
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('vieneu_reader_replay_key_v1');
+
   static final free = _library
       .lookupFunction<
         Void Function(Pointer<Utf8>),

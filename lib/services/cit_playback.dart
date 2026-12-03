@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import 'native_reader.dart';
 import 'playback.dart';
+import 'reader_replay.dart';
 import 'voice_profiles.dart';
 import 'wave_header.dart';
 
@@ -62,17 +63,13 @@ class LocalSynthesisClient
     required ReaderEngine? initialEngine,
     required this.audioDir,
     required this.cacheDir,
-  }) : _engine = initialEngine,
-       _modelRevision = readerModelRevision(
-         (initialEngine ?? ReaderEngine.supertonic).modelId,
-       );
+  }) : _engine = initialEngine;
 
   final NativeReader native;
   final Directory support;
   final Directory audioDir;
   final Directory? cacheDir;
   ReaderEngine? _engine;
-  String _modelRevision;
   bool _switchingModel = false;
   final _audioWrites = <Future<Object>>{};
   final _inFlight = <String, Future<AudioAsset>>{};
@@ -116,7 +113,6 @@ class LocalSynthesisClient
       );
       await draft.rename(marker.path);
       _engine = engine;
-      _modelRevision = readerModelRevision(engine.modelId);
     } finally {
       _switchingModel = false;
     }
@@ -143,7 +139,7 @@ class LocalSynthesisClient
 
   Future<AudioAsset> _generate(
     Map<String, dynamic> body, {
-    String? cachePath,
+    String? cacheKey,
   }) async {
     final model = activeModel;
     if (model == null) throw const PlaybackException('Choose a reading engine');
@@ -160,6 +156,9 @@ class LocalSynthesisClient
         voice: body['voice_id'] as String?,
         language: body['language'] as String?,
       );
+      final cachePath = cacheKey != null && await _cacheKey(body) == cacheKey
+          ? '${directory.path}/$cacheKey'
+          : null;
       final path =
           cachePath ??
           '${audioDir.path}/${DateTime.now().microsecondsSinceEpoch}';
@@ -214,9 +213,10 @@ class LocalSynthesisClient
   ) async {
     NativeTurboStream? stream;
     final directory = cacheDir ?? audioDir;
-    final path = '${directory.path}/${_cacheKey(body)}';
+    final key = await _cacheKey(body);
+    final path = key == null ? null : '${directory.path}/$key';
     try {
-      final existing = await _readCached(path);
+      final existing = path == null ? null : await _readCached(path);
       if (existing != null) return existing;
       if (!await File(
         '${_root.path}/moss_onnx/moss_audio_tokenizer_decode_step.onnx',
@@ -246,9 +246,14 @@ class LocalSynthesisClient
         await writer.writeFrom(pcm16MonoWaveHeader(bytes, 48000));
         await writer.close();
         writer = null;
-        final saved = await output.rename('$path.wav');
+        final currentPath = path != null && await _cacheKey(body) == key
+            ? path
+            : null;
+        final saved = await output.rename(
+          currentPath == null ? '${draft.path}.wav' : '$currentPath.wav',
+        );
         final asset = _turboAsset(saved, bytes);
-        await _writeCacheMetadata(path, asset);
+        if (currentPath != null) await _writeCacheMetadata(currentPath, asset);
         return asset;
       } finally {
         await writer?.close();
@@ -334,18 +339,56 @@ class LocalSynthesisClient
     if (language != null && language.isNotEmpty) 'language': language,
   };
 
-  String _cacheKey(Map<String, dynamic> body) => sha256
+  String _legacyCacheKey(
+    Map<String, dynamic> body,
+    String model, {
+    String? epoch,
+  }) => sha256
       .convert(
         utf8.encode(
           jsonEncode([
             'section-wav-v1',
             _legacyCacheOrigin,
-            _modelRevision,
+            readerModelRevision(model),
+            if (epoch != null) epoch,
             body,
           ]),
         ),
       )
       .toString();
+
+  static final _replayRecipe = sha256
+      .convert(utf8.encode('vie-mobile-reader-pcm-v1'))
+      .toString();
+
+  Future<String?> _cacheKey(Map<String, dynamic> body) async {
+    final engine = _engine;
+    if (engine == null) return null;
+    final model = engine.modelId;
+    final receipt = await readReaderReplayReceipt(_root, model);
+    if (receipt == null) return _legacyCacheKey(body, model);
+    if (receipt.epoch case final epoch?) {
+      return _legacyCacheKey(body, model, epoch: epoch);
+    }
+    final modelRevision = receipt.model;
+    if (modelRevision == null || !modelInstalled(_root, engine)) return null;
+    final voiceId = body['voice_id'] as String?;
+    final isTurbo = model == 'vieneu-turbo';
+    final voiceRevision = voiceId != null && (isTurbo || model == 'vieneu-nano')
+        ? await readerVoiceRevision(_root, voiceId, turbo: isTurbo)
+        : receipt.voices;
+    if (voiceRevision == null) return null;
+    return native.replayKey({
+      'text': body['text'],
+      'engine': model,
+      'voice': voiceId ?? '@engine-default',
+      'model_revision': modelRevision,
+      'voice_revision': voiceRevision,
+      'recipe_revision': _replayRecipe,
+      'language': body['language'],
+      'speed': body['speed'],
+    });
+  }
 
   @override
   Future<AudioAsset?> lookupCached(
@@ -363,7 +406,8 @@ class LocalSynthesisClient
       voiceName: voiceName,
       language: language,
     );
-    return _readCached('${cacheDir!.path}/${_cacheKey(request)}');
+    final key = await _cacheKey(request);
+    return key == null ? null : _readCached('${cacheDir!.path}/$key');
   }
 
   Future<AudioAsset?> _readCached(String path) async {
@@ -378,7 +422,8 @@ class LocalSynthesisClient
           duration is! num ||
           !duration.isFinite ||
           duration <= 0 ||
-          await audio.length() != bytes) {
+          await audio.length() != bytes ||
+          !await _hasWaveHeader(audio)) {
         return null;
       }
       return AudioAsset(
@@ -391,6 +436,18 @@ class LocalSynthesisClient
       return null;
     } on FileSystemException {
       return null;
+    }
+  }
+
+  Future<bool> _hasWaveHeader(File audio) async {
+    final reader = await audio.open();
+    try {
+      final header = await reader.read(12);
+      return header.length == 12 &&
+          ascii.decode(header.sublist(0, 4), allowInvalid: true) == 'RIFF' &&
+          ascii.decode(header.sublist(8, 12), allowInvalid: true) == 'WAVE';
+    } finally {
+      await reader.close();
     }
   }
 
@@ -430,15 +487,15 @@ class LocalSynthesisClient
     ),
   );
 
-  Future<AudioAsset> _generateCached(Map<String, dynamic> body) {
+  Future<AudioAsset> _generateCached(Map<String, dynamic> body) async {
     final directory = cacheDir;
     if (directory == null) return _generate(body);
-    final key = _cacheKey(body);
+    final key = await _cacheKey(body);
+    if (key == null) return _generate(body);
     final path = '${directory.path}/$key';
     return _inFlight.putIfAbsent(key, () async {
       try {
-        return await _readCached(path) ??
-            await _generate(body, cachePath: path);
+        return await _readCached(path) ?? await _generate(body, cacheKey: key);
       } finally {
         _inFlight.remove(key);
       }
