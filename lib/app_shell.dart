@@ -29,6 +29,7 @@ import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/online_audio_player.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
 import 'package:vie_app/services/voice_profiles.dart';
@@ -50,6 +51,7 @@ class AppShell extends StatefulWidget {
     this.downloadClient,
     this.createDownloadClient,
     this.playback,
+    this.playbackNotificationLaunch,
     this.libraryStore,
     this.loadVoices,
     this.voiceClones,
@@ -65,6 +67,7 @@ class AppShell extends StatefulWidget {
   final ModelDownloadClient? downloadClient;
   final ModelDownloadClient Function(EnginePack)? createDownloadClient;
   final PlaybackController? playback;
+  final PlaybackNotificationLaunch? playbackNotificationLaunch;
   final LibraryStore? libraryStore;
   final VoiceLoader? loadVoices;
   final VoiceCloneClient? voiceClones;
@@ -81,6 +84,8 @@ enum _DocumentAction { importFile, paste, create }
 class _AppShellState extends State<AppShell> {
   int _index = 0;
   Route<void>? _editorRoute;
+  Route<void>? _playerRoute;
+  bool _notificationOpenScheduled = false;
   bool _downloadRouteOpen = false;
   bool _welcomeOpen = false;
   late bool _needsSetup =
@@ -92,6 +97,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    widget.playbackNotificationLaunch?.listen(_openPlayerFromNotification);
     if (Platform.isAndroid) {
       AndroidEngineDownloadClient.listen(
         onOpen: _openPendingDownload,
@@ -106,7 +112,17 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playbackNotificationLaunch != widget.playbackNotificationLaunch) {
+      oldWidget.playbackNotificationLaunch?.listen(null);
+      widget.playbackNotificationLaunch?.listen(_openPlayerFromNotification);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.playbackNotificationLaunch?.listen(null);
     if (Platform.isAndroid) AndroidEngineDownloadClient.listen();
     if (AppShell.onlineTabEnabled) _onlinePlayer.dispose();
     super.dispose();
@@ -439,35 +455,49 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _openPlayerFromNotification() {
+    if (!mounted || _notificationOpenScheduled) return;
+    _notificationOpenScheduled = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      _notificationOpenScheduled = false;
+      if (!mounted || widget.playback?.playbackTitle == null) return;
+      unawaited(_openPlayer());
+    });
+    binding.ensureVisualUpdate();
+  }
+
   Future<void> _openPlayer({LibraryBook? book}) async {
+    if (_playerRoute?.isActive == true) return;
     final navigator = Navigator.of(context);
-    await navigator.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(
-          locale: widget.localeController.value,
-          onMinimize: () => navigator.pop(),
-          documentChanges: _libraryStore,
-          onToggleFavorite: _toggleDocumentFavorite,
-          onEdit: () async {
-            final player = widget.playback;
-            if (player == null || !mounted) return;
-            final draft = (title: player.title, text: player.text);
-            await _openEditor(
-              book: _playingBook(player, book),
-              draft: draft,
-              returnToPlayer: true,
-            );
-          },
-          onOpenVoices: _openVoices,
-          documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
-          document: () {
-            final player = widget.playback;
-            return player == null ? null : _playingBook(player, book);
-          },
-          playback: widget.playback,
-        ),
+    final route = MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(
+        locale: widget.localeController.value,
+        onMinimize: () => navigator.pop(),
+        documentChanges: _libraryStore,
+        onToggleFavorite: _toggleDocumentFavorite,
+        onEdit: () async {
+          final player = widget.playback;
+          if (player == null || !mounted) return;
+          final draft = (title: player.title, text: player.text);
+          await _openEditor(
+            book: _playingBook(player, book),
+            draft: draft,
+            returnToPlayer: true,
+          );
+        },
+        onOpenVoices: _openVoices,
+        documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
+        document: () {
+          final player = widget.playback;
+          return player == null ? null : _playingBook(player, book);
+        },
+        playback: widget.playback,
       ),
     );
+    _playerRoute = route;
+    await navigator.push<void>(route);
+    if (identical(_playerRoute, route)) _playerRoute = null;
     if (!mounted) return;
     unawaited(widget.playback?.refreshHistory());
   }
