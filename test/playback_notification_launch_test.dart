@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/app.dart';
 import 'package:vie_app/app_startup.dart';
 import 'package:vie_app/screens/player_screen.dart';
+import 'package:vie_app/screens/reader_screen.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_notification_launch.dart';
@@ -107,6 +108,41 @@ void main() {
     expect(audio.played, hasLength(1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'opens over a reader draft without discarding it or stacking players',
+    (tester) async {
+      await startReading();
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tapNotification(tester);
+      tester.widget<PlayerScreen>(find.byType(PlayerScreen)).onEdit!();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderScreen), findsOneWidget);
+      expect(find.byType(PlayerScreen), findsNothing);
+
+      final editor = find.byType(TextField).last;
+      const draft = 'Nội dung chưa lưu';
+      await tester.enterText(editor, draft);
+      await tester.pumpAndSettle();
+
+      await tapNotification(tester);
+      await tapNotification(tester);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(find.byType(PlayerScreen, skipOffstage: false), findsOneWidget);
+      expect(find.byType(ReaderScreen, skipOffstage: false), findsOneWidget);
+      expect(audio.played, hasLength(1));
+
+      final player = tester.widget<PlayerScreen>(find.byType(PlayerScreen));
+      player.onEdit!();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderScreen), findsOneWidget);
+      expect(find.byType(ReaderScreen, skipOffstage: false), findsOneWidget);
+      expect(tester.widget<TextField>(editor).controller!.text, draft);
+      expect(playback.text, 'Một đoạn văn để kiểm tra.');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('ignores a stale notification after playback is gone', (
     tester,

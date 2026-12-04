@@ -84,6 +84,7 @@ enum _DocumentAction { importFile, paste, create }
 class _AppShellState extends State<AppShell> {
   int _index = 0;
   Route<void>? _editorRoute;
+  Route<void>? _playerEditorRoute;
   Route<void>? _playerRoute;
   bool _notificationOpenScheduled = false;
   bool _downloadRouteOpen = false;
@@ -170,7 +171,8 @@ class _AppShellState extends State<AppShell> {
         : null;
     final navigator = Navigator.of(context);
     String? documentId = book?.id;
-    final route = MaterialPageRoute<void>(
+    late final Route<void> route;
+    route = MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         body: ReaderScreen(
           locale: locale,
@@ -239,14 +241,22 @@ class _AppShellState extends State<AppShell> {
             });
             return (title: title, updatedAt: updatedAt);
           },
-          onClose: () => navigator.pop(),
+          onClose: () {
+            if (route.isCurrent) {
+              navigator.pop();
+            } else if (route.isActive) {
+              navigator.removeRoute(route);
+            }
+          },
         ),
       ),
     );
     final replace = _editorRoute?.isCurrent ?? false;
     _editorRoute = route;
+    if (returnToPlayer) _playerEditorRoute = route;
     await (replace ? navigator.pushReplacement(route) : navigator.push(route));
     if (identical(_editorRoute, route)) _editorRoute = null;
+    if (identical(_playerEditorRoute, route)) _playerEditorRoute = null;
   }
 
   Future<LibraryBook> _addDocument(
@@ -462,14 +472,27 @@ class _AppShellState extends State<AppShell> {
     binding.addPostFrameCallback((_) {
       _notificationOpenScheduled = false;
       if (!mounted || widget.playback?.playbackTitle == null) return;
-      unawaited(_openPlayer());
+      unawaited(_openPlayer(fromNotification: true));
     });
     binding.ensureVisualUpdate();
   }
 
-  Future<void> _openPlayer({LibraryBook? book}) async {
-    if (_playerRoute?.isActive == true) return;
+  Future<void> _openPlayer({
+    LibraryBook? book,
+    bool fromNotification = false,
+  }) async {
     final navigator = Navigator.of(context);
+    final existing = _playerRoute;
+    final editor = _playerEditorRoute;
+    final resumeEditor = fromNotification && editor?.isCurrent == true
+        ? editor
+        : null;
+    if (existing != null && existing.isActive) {
+      if (resumeEditor == null || existing.isCurrent) return;
+      // Replace the covered player below the editor, not the editor itself.
+      // Its draft stays on the stack and is available from the new player.
+      navigator.removeRoute(existing);
+    }
     final route = MaterialPageRoute<void>(
       builder: (_) => PlayerScreen(
         locale: widget.localeController.value,
@@ -477,6 +500,10 @@ class _AppShellState extends State<AppShell> {
         documentChanges: _libraryStore,
         onToggleFavorite: _toggleDocumentFavorite,
         onEdit: () async {
+          if (resumeEditor?.isActive == true) {
+            navigator.pop();
+            return;
+          }
           final player = widget.playback;
           if (player == null || !mounted) return;
           final draft = (title: player.title, text: player.text);
