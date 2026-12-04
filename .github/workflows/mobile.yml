@@ -34,7 +34,27 @@ jobs:
           ndk_version=28.2.13676358
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$ndk_version"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
+      - name: Read pinned Vie core revision
+        id: vie-core
+        env:
+          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
+        run: |
+          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
+            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+            exit 1
+          fi
+          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned Vie core
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          repository: dhhieu113pro/vie
+          ref: ${{ steps.vie-core.outputs.revision }}
+          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
+          path: .vie/ci-source
+          persist-credentials: false
       - run: scripts/prepare-vie.sh android
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build apk --debug --no-pub --target-platform android-arm64
       - run: flutter build appbundle --release --no-pub --target-platform android-arm64
       - run: bash scripts/check-android-bundle.sh build/app/outputs/bundle/release/app-release.aab
@@ -64,7 +84,27 @@ jobs:
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
       - run: flutter pub get --enforce-lockfile
+      - name: Read pinned Vie core revision
+        id: vie-core
+        env:
+          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
+        run: |
+          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
+            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+            exit 1
+          fi
+          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned Vie core
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          repository: dhhieu113pro/vie
+          ref: ${{ steps.vie-core.outputs.revision }}
+          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
+          path: .vie/ci-source
+          persist-credentials: false
       - run: scripts/prepare-vie.sh ios-simulator
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build ios --simulator --debug --no-pub
       - name: Launch the simulator build
         run: |
@@ -81,6 +121,8 @@ jobs:
           xcrun simctl install "$simulator" "$app"
           xcrun simctl launch "$simulator" com.vieneu.vieneuApp
       - run: scripts/prepare-vie.sh ios-device
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build ios --release --no-pub --no-codesign
       - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/vie-app-ios-unsigned.zip
       - uses: actions/upload-artifact@v4
