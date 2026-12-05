@@ -41,6 +41,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
 
   File get _journal => File('${_cache.path}/ios-transfer.json');
   List<EnginePackZip>? _pendingZips;
+  bool _installInProgress = false;
 
   /// Reconnect without starting new work, including when iOS relaunched Vie.
   Future<void> restore() async {
@@ -59,6 +60,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
         throw const FormatException('Invalid saved engine archives');
       }
       _pendingZips = zips;
+      _installInProgress = data['installing'] == true;
       _totalBytes = zips.fold(0, (total, zip) => total + zip.bytes);
       _doneBytes = (data['bytes'] as int? ?? 0).clamp(0, _totalBytes);
       if (data['active'] == true) {
@@ -79,6 +81,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
     final temp = File('${journal.path}.tmp');
     await temp.writeAsString(jsonEncode({
       'active': active,
+      'installing': _installInProgress,
       'bytes': _doneBytes,
       'archives': [
         for (final zip in zips)
@@ -149,7 +152,15 @@ class EnginePackDownloadClient implements ModelDownloadClient {
           missing.add(asset);
         }
       }
-      if (missing.isEmpty) {
+      final pending = _pendingZips;
+      // A killed process can leave every file in place but the receipt still
+      // in the fallback namespace. Verify and replay the interrupted install
+      // from its original archives instead of treating file sizes as a commit.
+      final needsRecovery =
+          _installInProgress &&
+          pending != null &&
+          !await _hasVerifiedReceipt(pending);
+      if (missing.isEmpty && !needsRecovery) {
         _doneBytes = _totalBytes;
       } else {
         var zips = _pendingZips;
@@ -182,6 +193,7 @@ class EnginePackDownloadClient implements ModelDownloadClient {
       if (iosArchives != null && !_cancelled && _pendingZips != null) {
         if (await _journal.exists()) await _journal.delete();
         _pendingZips = null;
+        _installInProgress = false;
       }
       _status = _snapshot(_cancelled ? 'cancelled' : 'ready');
     } catch (error) {
@@ -304,6 +316,15 @@ class EnginePackDownloadClient implements ModelDownloadClient {
     return const [];
   }
 
+  Future<bool> _hasVerifiedReceipt(List<EnginePackZip> zips) async {
+    final receipt = await readReaderReplayReceipt(
+      Directory(root),
+      pack.engine.modelId,
+    );
+    return receipt?.model == zips.first.digest &&
+        receipt?.voices == zips.last.digest;
+  }
+
   Future<void> _installZips(List<EnginePackZip> zips, List<File> drafts) async {
     final cache = _cache;
     if (_cancelled) return;
@@ -344,6 +365,10 @@ class EnginePackDownloadClient implements ModelDownloadClient {
       }
       // Move the pack's readiness marker last, after all files are verified.
       _committing = true;
+      if (iosArchives != null) {
+        _installInProgress = true;
+        await _saveJob(zips, active: true);
+      }
       await writeReaderReplayReceipt(Directory(root), pack.engine.modelId);
       for (final path in [
         ...portraits,
