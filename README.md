@@ -5,9 +5,15 @@
 # Vie app
 
 The standalone Flutter app for Vie. It uses the
-[public Vie core](https://github.com/dhhieu113pro/vie) through the
+[Vie core](https://github.com/dhhieu113pro/vie) through the
 `libvieffi` reader ABI. Install Flutter 3.50.1 and run
 `flutter pub get --enforce-lockfile` from this repository.
+
+The Flutter app and Vie core are public. Flutter analysis and tests can run
+without the core; the standard test run skips the native replay ABI test.
+Android and iOS builds need the pinned native runtime. To use a local core
+checkout, set `VIE_CORE_SOURCE` to a checkout at the exact revision printed
+by `bash scripts/prepare-vie.sh --revision`.
 
 ## Screenshots
 
@@ -27,20 +33,25 @@ flutter build apk --debug --target-platform android-arm64
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-On Termux or another Flutter host, stage the ARM64 runtime built by the
-pinned public Vie workflow. Use the source build if the artifact has expired.
+On Termux or another Flutter host, you can stage the
+matching prebuilt ARM64 runtime. Use the source build if it has expired.
+To verify the artifact digest, compare the SHA-256 of its downloaded ZIP
+with the digest shown for that artifact on the [core run](https://github.com/dhhieu113pro/vie/actions/runs/47470981099), before extraction.
 
 ```sh
 native="$(mktemp -d)"
-gh run download 46381525707 -R dhhieu113pro/vie -n vie-aarch64-linux-android -D "$native"
-scripts/prepare-vie.sh android "$native"
+core_run=47470981099
+test "$(gh run view "$core_run" -R dhhieu113pro/vie --json headSha --jq .headSha)" = "$(bash scripts/prepare-vie.sh --revision)" &&
+gh run download "$core_run" -R dhhieu113pro/vie -n vie-aarch64-linux-android -D "$native" &&
+readelf --dyn-syms --wide "$native/libvieffi.so" | grep -w vieneu_reader_replay_key_v1 &&
+scripts/prepare-vie.sh android "$native" &&
 flutter build apk --debug --target-platform android-arm64
 ```
 
 ### Google Play bundle
 
-Build the native runtime from source with the NDK version above. The older
-prebuilt Android artifact linked above is for debug builds. To sign with your
+Build the native runtime from source with the NDK version above. Use the
+prebuilt Android option above for debug builds. To sign with your
 Play upload key, create the ignored file `android/key.properties`:
 
 ```properties
@@ -105,7 +116,7 @@ Capabilities in Xcode, then run `flutter run -d '<device-id>'`.
 
 ### Use prebuilt iOS runtime files
 
-The public [Vie core workflow](https://github.com/dhhieu113pro/vie/actions/workflows/core.yml)
+The [Vie core workflow](https://github.com/dhhieu113pro/vie/actions/workflows/core.yml)
 publishes the archive and XCFramework together. The run below packages
 the pinned Vie runtime used by this app. If the artifact has expired, build
 from source using the commands above.
@@ -113,12 +124,18 @@ from source using the commands above.
 ```sh
 native="$(mktemp -d)"
 artifact=vie-ios-simulator-runtime
-gh run download 46385566778 -R dhhieu113pro/vie -n "$artifact" -D "$native"
-tar -xzf "$native/$artifact.tar.gz" -C "$native"
+core_run=47470981099
+test "$(gh run view "$core_run" -R dhhieu113pro/vie --json headSha --jq .headSha)" = "$(bash scripts/prepare-vie.sh --revision)" &&
+gh run download "$core_run" -R dhhieu113pro/vie -n "$artifact" -D "$native" &&
+tar -xzf "$native/$artifact.tar.gz" -C "$native" &&
+xcrun nm -gU "$native/libvieffi.a" | grep -w _vieneu_reader_replay_key_v1 &&
 scripts/prepare-vie.sh ios-simulator "$native"
 ```
 
 For an iPhone build, choose `vie-ios-device-runtime` and `ios-device`.
+The explicit native-directory option stages files; it does not prove what
+revision produced them. Don't substitute older iOS archives for this pin.
+An older Android runtime may load without supporting persistent replay.
 Open Vie and install an engine through its setup screen to generate speech.
 Android packages with ID `com.dhhieu113pro.vie_app` have their own app data.
 
