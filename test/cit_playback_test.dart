@@ -3,16 +3,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/native_reader.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/voice_profiles.dart';
+import 'package:vie_app/services/reader_replay.dart';
+import 'package:vie_app/services/wave_header.dart';
 
 class FakeReader extends NativeReader {
   FakeReader(super.modelsRoot);
 
   final calls = <(String, String, String?, String?, double)>[];
+  final replayCalls = <Map<String, Object?>>[];
   final chunks = StreamController<Uint8List>();
   final streaming = Completer<void>();
   bool cancelled = false;
@@ -27,8 +31,16 @@ class FakeReader extends NativeReader {
     String? language,
   }) async {
     calls.add((model, text, voice, language, speed));
-    await File(output).writeAsBytes([1, 2, 3, 4]);
+    await File(output)
+        .writeAsBytes([...pcm16MonoWaveHeader(4, 24000), 1, 2, 3, 4]);
     return 1.25;
+  }
+
+  @override
+  String replayKey(Map<String, Object?> input) {
+    replayCalls.add(input);
+    // The real Rust ABI is covered by the golden vector in vieffi.
+    return 'v1-${sha256.convert(utf8.encode(jsonEncode(input)))}';
   }
 
   @override
@@ -121,6 +133,85 @@ void main() {
       );
       expect((await generate()).localPath, isNot(first.localPath));
       expect(native.calls.last.$1, 'supertonic-3');
+    },
+  );
+
+  test(
+    'verified packs reuse only unchanged replay settings and readable audio',
+    () async {
+      final client = openClient(native, engine: ReaderEngine.supertonic);
+      Future<AudioAsset> play(
+        String text, {
+        String voice = 'F1',
+        double speed = 1,
+      }) => client.generate(text, voiceId: voice, language: 'vi', speed: speed);
+      const first = 'Tiếng Việt 🎧';
+      const second = 'Chương hai';
+      await touch('supertonic/onnx/tts.json');
+      final model = List.filled(32, '01').join();
+      final voices = List.filled(32, '02').join();
+      await writeReaderReplayReceipt(
+        root,
+        'supertonic-3',
+        verifiedDigests: [model, voices],
+      );
+      final a = await play(first);
+      final b = await play(second);
+      expect(native.calls, hasLength(2));
+      expect(native.replayCalls.first['model_revision'], model);
+      expect(native.replayCalls.first['voice_revision'], voices);
+      expect(native.replayCalls.first['text'], first);
+      expect((await play(first)).localPath, a.localPath);
+      expect(
+        (await client.lookupCached(
+          first,
+          speed: 1,
+          voiceId: 'F1',
+          language: 'vi',
+        ))?.localPath,
+        a.localPath,
+      );
+      expect(native.calls, hasLength(2));
+
+      final edited = await play('Tiếng Việt đã sửa 🎧');
+      expect(edited.localPath, isNot(a.localPath));
+      expect((await play(second)).localPath, b.localPath);
+      expect(native.calls, hasLength(3));
+      expect((await play(first, voice: 'F2')).localPath, isNot(a.localPath));
+      expect((await play(first, speed: 1.25)).localPath, isNot(a.localPath));
+      expect(native.calls, hasLength(5));
+      await File(a.localPath).delete();
+      await File(b.localPath)
+          .writeAsBytes(List.filled(await File(b.localPath).length(), 0));
+      expect(
+        await client.lookupCached(
+          first,
+          speed: 1,
+          voiceId: 'F1',
+          language: 'vi',
+        ),
+        isNull,
+      );
+      expect(
+        await client.lookupCached(
+          second,
+          speed: 1,
+          voiceId: 'F1',
+          language: 'vi',
+        ),
+        isNull,
+      );
+      await play(first);
+      await play(second);
+      expect(native.calls, hasLength(7));
+
+      await writeReaderReplayReceipt(
+        root,
+        'supertonic-3',
+        verifiedDigests: [List.filled(32, '03').join(), voices],
+      );
+      expect((await play(first)).localPath, isNot(a.localPath));
+      expect(native.calls, hasLength(8));
     },
   );
 

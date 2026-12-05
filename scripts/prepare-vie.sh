@@ -2,7 +2,7 @@
 set -euo pipefail
 
 app=$(cd "$(dirname "$0")/.." && pwd)
-revision=3739eb6d0b9405552b42834fa6ac6228881bfa57
+revision=bbf703220a45a8e71b1c41dd9d42351371b18640
 if [[ "${1:-}" == --revision ]]; then
   printf '%s\n' "$revision"
   exit 0
