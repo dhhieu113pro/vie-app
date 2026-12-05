@@ -10,6 +10,7 @@ import 'package:vie_app/services/engine_pack_zip.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/reader_replay.dart';
 
 void main() {
   late Directory root;
@@ -164,6 +165,9 @@ void main() {
     expect(voiceRanges, [null, 'bytes=40-']);
     expect(File('${root.path}/${asset.path}').lengthSync(), asset.bytes);
     expect(File('${root.path}/${voice.path}').lengthSync(), voice.bytes);
+    final receipt = await readReaderReplayReceipt(root, ReaderEngine.kokoro.modelId);
+    expect(receipt?.model, digest);
+    expect(receipt?.voices, sha256.convert(voices).toString());
   });
 
   test('a bad checksum is discarded without installing files', () async {

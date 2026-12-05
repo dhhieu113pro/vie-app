@@ -10,6 +10,7 @@ import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/ios_engine_archives.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/reader_replay.dart';
 
 class _Transfers extends IosEngineArchives {
   int starts = 0;
@@ -123,6 +124,9 @@ void main() {
     expect(File('${root.path}/$weights').lengthSync(), 8);
     expect(File('${root.path}/$voice').lengthSync(), 2);
     expect(journal.existsSync(), isFalse);
+    final receipt = await readReaderReplayReceipt(root, pack.engine.modelId);
+    expect(receipt?.model, zips.first.digest);
+    expect(receipt?.voices, zips.last.digest);
   });
 
   test('resumes a stopped transfer as one batch and supports pausing', () async {
@@ -143,6 +147,59 @@ void main() {
     expect((await client.status()).state, 'cancelled');
     expect(jsonDecode(await journal.readAsString())['active'], isFalse);
   });
+
+  Future<void> simulateFinalMovesBeforeCommit({int fill = 0}) async {
+    final data =
+        jsonDecode(await journal.readAsString()) as Map<String, dynamic>;
+    data['installing'] = true;
+    await journal.writeAsString(jsonEncode(data));
+    for (final (path, size) in [(weights, 8), (voice, 2)]) {
+      final file = File('${root.path}/$path');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(List.filled(size, fill));
+    }
+  }
+
+  test(
+    'recovers an interrupted install even when every file is the right size',
+    () async {
+      await simulateFinalMovesBeforeCommit();
+      await writeReaderReplayReceipt(root, pack.engine.modelId);
+      transfers.items = [
+        for (final draft in drafts) {'path': draft.path},
+      ];
+      foreground = true;
+      await client.restore();
+      await waitFor((s) => s.state == 'ready');
+      expect(await File('${root.path}/$voice').readAsBytes(), [1, 1]);
+      final receipt = await readReaderReplayReceipt(root, pack.engine.modelId);
+      expect(receipt?.model, zips.first.digest);
+      expect(receipt?.voices, zips.last.digest);
+      expect(transfers.starts, 0);
+      expect(journal.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'recognizes a committed receipt after relaunch without another transfer',
+    () async {
+      await simulateFinalMovesBeforeCommit(fill: 1);
+      await writeReaderReplayReceipt(
+        root,
+        pack.engine.modelId,
+        verifiedDigests: zips.map((zip) => zip.digest).toList(),
+      );
+      // Simulate a crash after archive cleanup but before journal deletion.
+      for (final draft in drafts) {
+        await draft.delete();
+      }
+      foreground = true;
+      await client.restore();
+      await waitFor((s) => s.state == 'ready');
+      expect(transfers.starts, 0);
+      expect(journal.existsSync(), isFalse);
+    },
+  );
 
   test('rejects an invalid staged archive without installing the engine', () async {
     await drafts.last.writeAsBytes(List.filled(zips.last.bytes, 0));

@@ -10,10 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  android:
-    name: Android ARM64 packages
+  dart-checks:
+    name: Flutter analysis and tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
@@ -24,7 +24,32 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub --reporter expanded
-      - uses: dtolnay/rust-toolchain@stable
+  # Native checks use a private core; do not publish their artifacts here.
+  android:
+    needs: dart-checks
+    if: github.repository == 'dhhieu113pro/vie-app' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: Android ARM64 packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - name: Read pinned Vie core revision
+        id: vie-core
+        env:
+          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
+        run: |
+          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
+            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+            exit 1
+          fi
+          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+      - run: flutter pub get --enforce-lockfile
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           targets: aarch64-linux-android
       - name: Install native build tools
@@ -34,22 +59,24 @@ jobs:
           ndk_version=28.2.13676358
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$ndk_version"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
+      - name: Checkout pinned Vie core
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          repository: dhhieu113pro/vie
+          ref: ${{ steps.vie-core.outputs.revision }}
+          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
+          path: .vie/ci-source
+          persist-credentials: false
       - run: scripts/prepare-vie.sh android
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build apk --debug --no-pub --target-platform android-arm64
       - run: flutter build appbundle --release --no-pub --target-platform android-arm64
       - run: bash scripts/check-android-bundle.sh build/app/outputs/bundle/release/app-release.aab
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vie-app-android-arm64-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vie-app-android-arm64-unsigned
-          path: build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
 
   ios:
+    needs: dart-checks
+    if: github.repository == 'dhhieu113pro/vie-app' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: iOS Simulator and device builds
     runs-on: macos-15
     timeout-minutes: 50
@@ -57,14 +84,34 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
+      - name: Read pinned Vie core revision
+        id: vie-core
+        env:
+          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
+        run: |
+          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
+            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+            exit 1
+          fi
+          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.1'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
       - run: flutter pub get --enforce-lockfile
+      - name: Checkout pinned Vie core
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          repository: dhhieu113pro/vie
+          ref: ${{ steps.vie-core.outputs.revision }}
+          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
+          path: .vie/ci-source
+          persist-credentials: false
       - run: scripts/prepare-vie.sh ios-simulator
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build ios --simulator --debug --no-pub
       - name: Launch the simulator build
         run: |
@@ -81,10 +128,7 @@ jobs:
           xcrun simctl install "$simulator" "$app"
           xcrun simctl launch "$simulator" com.vieneu.vieneuApp
       - run: scripts/prepare-vie.sh ios-device
+        env:
+          VIE_CORE_SOURCE: ${{ github.workspace }}/.vie/ci-source
       - run: flutter build ios --release --no-pub --no-codesign
-      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/vie-app-ios-unsigned.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vie-app-ios-unsigned
-          path: build/vie-app-ios-unsigned.zip
-          if-no-files-found: error
+      - run: test -s build/ios/iphoneos/Runner.app/Runner

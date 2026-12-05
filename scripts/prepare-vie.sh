@@ -2,7 +2,11 @@
 set -euo pipefail
 
 app=$(cd "$(dirname "$0")/.." && pwd)
-revision=3739eb6d0b9405552b42834fa6ac6228881bfa57
+revision=bbf703220a45a8e71b1c41dd9d42351371b18640
+if [[ "${1:-}" == --revision ]]; then
+  printf '%s\n' "$revision"
+  exit 0
+fi
 platform=${1:?usage: scripts/prepare-vie.sh android|ios-device|ios-simulator [native-directory]}
 native=${2:-}
 
@@ -22,13 +26,21 @@ case "$platform" in
 esac
 
 if [[ -z "$native" ]]; then
-  source="$app/.vie/source"
-  mkdir -p "$source"
-  git init -q "$source"
-  if ! git -C "$source" cat-file -e "$revision^{commit}" 2>/dev/null; then
-    git -C "$source" fetch --depth 1 https://github.com/dhhieu113pro/vie.git "$revision"
+  if [[ -n "${VIE_CORE_SOURCE:-}" ]]; then
+    source=$(cd "$VIE_CORE_SOURCE" && pwd)
+    if [[ $(git -C "$source" rev-parse HEAD) != "$revision" ]]; then
+      echo "Vie core checkout must match pinned revision $revision" >&2
+      exit 1
+    fi
+  else
+    source="$app/.vie/source"
+    mkdir -p "$source"
+    git init -q "$source"
+    if ! git -C "$source" cat-file -e "$revision^{commit}" 2>/dev/null; then
+      git -C "$source" fetch --depth 1 https://github.com/dhhieu113pro/vie.git "$revision"
+    fi
+    git -C "$source" checkout -q --detach "$revision"
   fi
-  git -C "$source" checkout -q --detach "$revision"
   if [[ "$platform" == android ]]; then
     CARGO_TARGET_DIR="$source/target" "$source/scripts/build-android.sh" "$target"
     native="$source/target/$target/release"
