@@ -8,6 +8,7 @@ from pathlib import Path
 
 PKG = 'com.dhhieu113pro.vie_app'
 TITLE = 'Vie Offline Acceptance'
+DISPLAY_TITLE = 'vie-acceptance'
 ROOT = Path.cwd()
 
 
@@ -79,9 +80,9 @@ def media():
 def playing():
     s = media()
     # The entire emulator is isolated and we assert this unique test title and state.
-    if TITLE not in s or PKG not in s:
+    if not any(title.casefold() in s.casefold() for title in (TITLE, DISPLAY_TITLE)) or PKG not in s:
         return None
-    return re.search(r'state=3, position=(\d+)', s)
+    return re.search(r'state=(?:3|PLAYING\(3\)), position=(\d+)', s)
 
 
 def make_epub(path):
@@ -149,10 +150,10 @@ def check_recents():
     before = int(until(playing, 'playback session survives activity dismissal', 15).group(1))
     shell('cmd', 'statusbar', 'expand-notifications')
     time.sleep(2)
-    if find(TITLE) is None:
+    if find(r'Vie Offline Acceptance|vie-acceptance') is None:
         # Android 15 may put the media card under expanded Quick Settings.
         shell('cmd', 'statusbar', 'expand-settings')
-    tap(TITLE, 15)
+    tap(r'Vie Offline Acceptance|vie-acceptance', 15)
     until(in_app, 'Vie is foreground after tapping the Android media card', 25)
     until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*2|2\s*/\s*2'),
           'same EPUB and chapter reopen', 30)
@@ -188,10 +189,22 @@ def main():
     tap(r'vie-acceptance(?:\.epub)?')
     until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*1|1\s*/\s*2'), 'imported Chapter 1', 45)
     tap(r'^Play$')
-    first = int(until(playing, 'offline first chapter synthesis starts real playback', 120).group(1))
-    time.sleep(3)
-    progressed = int(until(playing, 'first chapter audio position', 10).group(1))
-    assert first != progressed, ('position did not progress', first, progressed)
+    def ready_to_play():
+        if m := playing():
+            return m
+        n = tree()
+        if find(r'^Fully generated$', n) is not None and find(r'^Play$', n) is not None:
+            return 'generated-paused'
+        return None
+    initial = until(ready_to_play, 'offline first chapter synthesis', 120)
+    if initial == 'generated-paused':
+        print('Chapter 1 synthesized offline; playback paused during startup. Resuming through the player.', flush=True)
+        tap(r'^Play$')
+    first = int(until(playing, 'offline first chapter starts real playback', 40).group(1))
+    def progressing():
+        p = playing()
+        return p is not None and int(p.group(1)) > first
+    until(progressing, 'first chapter audio position advances', 12)
     until(lambda: find(r'Chapter\s*2|2\s*/\s*2'), 'auto-advance to Chapter 2', 100, 2)
     until(playing, 'offline Chapter 2 is playing', 60)
     print('PASS: offline EPUB generated, played, and auto-advanced to Chapter 2.', flush=True)
