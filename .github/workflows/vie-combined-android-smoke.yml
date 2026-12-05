@@ -1,0 +1,67 @@
+name: Vie combined Android reader acceptance
+
+on:
+  push:
+    branches: [codex/verify-reader-notification-x64]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  epub-and-resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          ref: 8bf71029cf6213a9dbf5495faa6748d54a760dd6
+          fetch-depth: 0
+          path: app
+          persist-credentials: false
+      - name: Combine the verified reader and notification heads
+        working-directory: app
+        run: |
+          set -euo pipefail
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit a2826ca1567af875b72d876dfd26d5f8b710869e d3853339aa00157b581b568c53f3f9aef121fb16
+          test "$(bash scripts/prepare-vie.sh --revision)" = bbf703220a45a8e71b1c41dd9d42351371b18640
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+      - name: Configure hosted Android KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          df -h "$ANDROID_HOME" "$RUNNER_TEMP"
+      - name: Fetch and verify exact x64 replay runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/dhhieu113pro/vie/actions/artifacts/15912052199/zip > "$RUNNER_TEMP/vie-x64.zip"
+          printf '%s  %s\n' 0be6581738ca7b14edc824b87b864a1f61f39d9f57eee06d236d5b70a798720c "$RUNNER_TEMP/vie-x64.zip" | sha256sum --check
+          dest=app/android/app/src/main/jniLibs/x86_64
+          mkdir -p "$dest"
+          unzip -j "$RUNNER_TEMP/vie-x64.zip" libvieffi.so libonnxruntime.so libsea_g2p_rs.so libc++_shared.so -d "$dest"
+      - name: Build and verify the emulator-only APK
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub --target-platform android-x64
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          unzip -p "$apk" lib/x86_64/libvieffi.so > "$RUNNER_TEMP/packaged-vieffi.so"
+          readelf -h "$RUNNER_TEMP/packaged-vieffi.so" | grep -F 'Advanced Micro Devices X86-64'
+          readelf --dyn-syms --wide "$RUNNER_TEMP/packaged-vieffi.so" | grep -w vieneu_reader_replay_key_v1
+      - name: Run production Android reader and media-notification smoke
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          disable-animations: true
+          script: python3 scripts/ci-vie-combined-smoke.py
