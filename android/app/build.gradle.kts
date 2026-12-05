@@ -61,6 +61,8 @@ kotlin {
 }
 
 dependencies {
+    // Required on the compile classpath to reference audio_service's AudioService.
+    implementation("androidx.media:media:1.7.0")
     implementation("androidx.media3:media3-common:1.4.1")
     implementation("androidx.core:core-splashscreen:1.2.0")
 }
