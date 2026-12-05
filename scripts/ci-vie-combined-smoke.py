@@ -140,12 +140,34 @@ def setup_engine():
 
 
 def check_recents():
-    shell('input', 'keyevent', 'KEYCODE_APP_SWITCH')
-    time.sleep(2)
+    def activity_exists():
+        return any(PKG in line and '* Hist' in line for line in activity_dump().splitlines())
+    assert activity_exists(), 'expected a real Vie activity before Recents'
     w, h = map(int, re.findall(r'(\d+)x(\d+)', shell('wm', 'size'))[-1])
-    shell('input', 'swipe', str(w // 2), str(int(h * .55)), str(w // 2), str(int(h * .12)), '280')
-    time.sleep(2)
-    if re.search(r'ActivityRecord\{[^\n]*' + re.escape(PKG) + r'/[^\n]*MainActivity', activity_dump()):
+    shell('input', 'keyevent', 'KEYCODE_HOME')
+    until(lambda: not in_app(), 'launcher reached before opening Recents', 8)
+    for _ in range(2):
+        # Three-button navigation gives the emulator a real Overview entry point.
+        recent = find(r':id/recent_apps$')
+        if recent is not None:
+            tap_node(recent)
+        else:
+            shell('input', 'keyevent', 'KEYCODE_APP_SWITCH')
+        time.sleep(2)
+        nodes = tree()
+        card = find(r':id/(?:snapshot|task_view)$', nodes)
+        print('Recents:', [attrs(n) for n in nodes if any(attrs(n))][:30], flush=True)
+        if card is not None:
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', card.attrib['bounds']))
+            x, y = (x1+x2)//2, (y1+y2)//2
+        else:
+            x, y = w//2, int(h * .50)
+        shell('input', 'swipe', str(x), str(y), str(x), str(int(h * .08)), '350')
+        time.sleep(3)
+        if not activity_exists():
+            break
+        shell('input', 'keyevent', 'KEYCODE_HOME')
+    if activity_exists():
         raise AssertionError('Swipe did not remove the Vie activity from Recents')
     before = int(until(playing, 'playback session survives activity dismissal', 15).group(1))
     shell('cmd', 'statusbar', 'expand-notifications')
@@ -167,6 +189,8 @@ def main():
     adb('install', '-g', str(ROOT / 'app/build/app/outputs/flutter-apk/app-debug.apk'))
     shell('wm', 'size', '1080x2280')
     shell('wm', 'density', '280')
+    shell('cmd', 'overlay', 'enable-exclusive', '--user', '0', '--category',
+          'com.android.internal.systemui.navbar.threebutton', check=False)
     shell('settings', 'put', 'global', 'window_animation_scale', '0')
     shell('settings', 'put', 'global', 'transition_animation_scale', '0')
     shell('settings', 'put', 'global', 'animator_duration_scale', '0')
