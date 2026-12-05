@@ -112,6 +112,11 @@ def make_epub(path):
 
 
 def setup_engine():
+    # The default emulator viewport showed only the first engine card.
+    for _ in range(3):
+        if find(r'^kokoro(?:\b|\s)'):
+            break
+        shell('input', 'swipe', '540', '1550', '540', '750', '320')
     tap(r'^kokoro(?:\b|\s)')
     tap(r'^download and continue$')
     for _ in range(3):
@@ -157,6 +162,8 @@ def check_recents():
 
 def main():
     adb('install', '-g', str(ROOT / 'app/build/app/outputs/flutter-apk/app-debug.apk'))
+    shell('wm', 'size', '1080x2280')
+    shell('wm', 'density', '280')
     shell('settings', 'put', 'global', 'window_animation_scale', '0')
     shell('settings', 'put', 'global', 'transition_animation_scale', '0')
     shell('settings', 'put', 'global', 'animator_duration_scale', '0')
