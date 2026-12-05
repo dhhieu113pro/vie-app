@@ -24,7 +24,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub --reporter expanded
-  # Native checks use a private core; do not publish their artifacts here.
+  # Native checks build packages without publishing release artifacts.
   android:
     needs: dart-checks
     if: github.repository == 'dhhieu113pro/vie-app' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -37,14 +37,12 @@ jobs:
           persist-credentials: false
       - name: Read pinned Vie core revision
         id: vie-core
-        env:
-          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
         run: |
-          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
-            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+          if ! revision=$(bash scripts/prepare-vie.sh --revision) || [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full Vie core commit SHA from scripts/prepare-vie.sh --revision."
             exit 1
           fi
-          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.1'
@@ -64,7 +62,6 @@ jobs:
         with:
           repository: dhhieu113pro/vie
           ref: ${{ steps.vie-core.outputs.revision }}
-          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
           path: .vie/ci-source
           persist-credentials: false
       - run: scripts/prepare-vie.sh android
@@ -86,14 +83,12 @@ jobs:
           persist-credentials: false
       - name: Read pinned Vie core revision
         id: vie-core
-        env:
-          VIE_CORE_READ_TOKEN: ${{ secrets.VIE_CORE_READ_TOKEN }}
         run: |
-          if [[ -z "$VIE_CORE_READ_TOKEN" ]]; then
-            echo "::error::Set the VIE_CORE_READ_TOKEN Actions secret in vie-app with Contents: Read access to dhhieu113pro/vie."
+          if ! revision=$(bash scripts/prepare-vie.sh --revision) || [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full Vie core commit SHA from scripts/prepare-vie.sh --revision."
             exit 1
           fi
-          echo "revision=$(bash scripts/prepare-vie.sh --revision)" >> "$GITHUB_OUTPUT"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.1'
@@ -106,7 +101,6 @@ jobs:
         with:
           repository: dhhieu113pro/vie
           ref: ${{ steps.vie-core.outputs.revision }}
-          token: ${{ secrets.VIE_CORE_READ_TOKEN }}
           path: .vie/ci-source
           persist-credentials: false
       - run: scripts/prepare-vie.sh ios-simulator
