@@ -11,6 +11,7 @@ import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
 import 'package:vie_app/theme/app_theme.dart';
@@ -24,6 +25,7 @@ class App extends StatefulWidget {
     this.downloadClient,
     this.createDownloadClient,
     this.playback,
+    this.playbackNotificationLaunch,
     this.libraryStore,
     this.loadVoices,
     this.voiceClones,
@@ -38,6 +40,7 @@ class App extends StatefulWidget {
   final ModelDownloadClient? downloadClient;
   final ModelDownloadClient Function(EnginePack)? createDownloadClient;
   final PlaybackController? playback;
+  final PlaybackNotificationLaunch? playbackNotificationLaunch;
   final LibraryStore? libraryStore;
   final VoiceLoader? loadVoices;
   final VoiceCloneClient? voiceClones;
@@ -118,6 +121,7 @@ class _AppState extends State<App> {
             downloadClient: widget.downloadClient,
             createDownloadClient: widget.createDownloadClient,
             playback: widget.playback,
+            playbackNotificationLaunch: widget.playbackNotificationLaunch,
             libraryStore: widget.libraryStore,
             loadVoices: widget.loadVoices,
             voiceClones: widget.voiceClones,

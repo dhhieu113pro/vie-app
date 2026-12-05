@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui show AppLifecycleState;
@@ -27,10 +26,11 @@ import 'package:vie_app/services/media_notification.dart';
 import 'package:vie_app/services/platform_audio.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_buffer.dart';
+import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
@@ -43,29 +43,7 @@ Future<void> main() async {
     );
   });
   final startedAt = DateTime.now();
-  try {
-    runApp(await _loadApp(startedAt));
-    _releaseNativeSplashAfterFirstFrame();
-  } catch (error, stackTrace) {
-    debugPrint('App startup failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-    runApp(AppStartup(load: () => _loadApp(startedAt)));
-    _releaseNativeSplashAfterFirstFrame();
-  }
-}
-
-void _releaseNativeSplashAfterFirstFrame() {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(_releaseNativeSplash());
-  });
-}
-
-Future<void> _releaseNativeSplash() async {
-  try {
-    await const MethodChannel('vieneu/startup').invokeMethod<void>('complete');
-  } on MissingPluginException {
-    // Other platforms do not use the Android system splash hold.
-  }
+  runApp(AppStartup(load: () => _loadApp(startedAt)));
 }
 
 @pragma('vm:entry-point')
@@ -226,6 +204,9 @@ Future<App> _loadApp(DateTime startedAt) async {
     loadEngines: synthesis.listEngines,
     createDownloadClient: downloadClient,
     playback: playback,
+    playbackNotificationLaunch: Platform.isAndroid
+        ? const PlaybackNotificationLaunch()
+        : null,
     libraryStore: library,
     voiceClones: Platform.isAndroid ? null : voiceClones,
     loadVoices: () async {
