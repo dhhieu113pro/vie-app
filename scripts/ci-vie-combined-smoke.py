@@ -165,6 +165,7 @@ def main():
     adb('push', str(fixture), '/sdcard/Download/vie-acceptance.epub')
     shell('am', 'start', '-W', '-n', PKG + '/.MainActivity')
     setup_engine()
+    print('Kokoro ready; switching emulator to airplane mode before EPUB import.', flush=True)
     shell('cmd', 'connectivity', 'airplane-mode', 'enable')
     shell('svc', 'wifi', 'disable')
     shell('svc', 'data', 'disable')
