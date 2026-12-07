@@ -221,10 +221,12 @@ def verify_cold_replay(pre_read):
 
     shell('am', 'start', '-W', '-n', PKG + '/.MainActivity')
     until(lambda: shell('pidof', PKG, check=False).strip() not in ('', old_pid), 'new Vie process')
-    tap(r'^Library(?:,.*)?$', 50)
+    tap(r'^On Device$', 50)
     tap(r'^vie-acceptance(?:\b|\s|$)', 30)
-    until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*1|1\s*/\s*2'),
-          'same EPUB Chapter 1 opened again', 30)
+    until(lambda: find(r'^Edit document$') is not None, 'same EPUB opened again', 30)
+    if find(r'Chapter\s*2|2\s*/\s*2') is not None:
+        tap(r'^Previous chapter$')
+    until(lambda: find(r'Chapter\s*1|1\s*/\s*2'), 'Chapter 1 selected again', 30)
     until(lambda: find(r'^Fully generated$'), 'cached chapter restored without playing', 30)
     tap(r'^Play$')
     first = int(until(playing, 'cached offline replay starts', 40).group(1))
