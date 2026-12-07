@@ -30,10 +30,8 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
-          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit a2826ca1567af875b72d876dfd26d5f8b710869e 6951c91f4f9208e56fbd59f6df1e5e6dd63a7df9
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit e245607a5d24dcd12838e457bb652c3b03c6fd57 6951c91f4f9208e56fbd59f6df1e5e6dd63a7df9
           test "$(bash scripts/prepare-vie.sh --revision)" = bbf703220a45a8e71b1c41dd9d42351371b18640
-      - name: Try texture rendering for notification-recreated Activity
-        run: cp scripts/MainActivity.reopen-probe.kt app/android/app/src/main/kotlin/com/dhhieu113pro/vie_app/MainActivity.kt
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.1'
@@ -57,7 +55,15 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
-          flutter build apk --debug --no-pub --target-platform android-x64
+          built=false
+          for delay in 0 30 60; do
+            sleep "$delay"
+            if flutter build apk --debug --no-pub --target-platform android-x64; then
+              built=true
+              break
+            fi
+          done
+          test "$built" = true
           apk=build/app/outputs/flutter-apk/app-debug.apk
           unzip -p "$apk" lib/x86_64/libvieffi.so > "$RUNNER_TEMP/packaged-vieffi.so"
           readelf -h "$RUNNER_TEMP/packaged-vieffi.so" | grep -F 'Advanced Micro Devices X86-64'

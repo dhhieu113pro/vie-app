@@ -1,4 +1,5 @@
 """No real documents, credentials, accounts, or published build artifacts."""
+import os
 import re
 import subprocess as sp
 import time
@@ -10,6 +11,7 @@ PKG = 'com.dhhieu113pro.vie_app'
 TITLE = 'Vie Offline Acceptance'
 DISPLAY_TITLE = 'vie-acceptance'
 ROOT = Path.cwd()
+os.environ.setdefault('OMP_THREAD_LIMIT', '1')
 
 
 def adb(*args, check=True):
@@ -262,12 +264,29 @@ def check_recents():
     print('Tapping actual SystemUI node:', attrs(tap_target), tap_target.get('bounds'), flush=True)
     tap_node(tap_target)
     until(in_app, 'Vie is foreground after tapping the Android media card', 25)
-    time.sleep(2)
-    screenshot_title('post-tap')
-    print('Foreground focus:', '\n'.join(line for line in shell('dumpsys', 'window', 'windows').splitlines()
-          if 'mCurrentFocus' in line or 'mFocusedApp' in line), flush=True)
-    until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*2|2\s*/\s*2'),
-          'same EPUB and chapter reopen', 30)
+    def rendered_player():
+        nodes = tree()
+        if (find(r'^Edit document$', nodes) is not None and
+                find(r'Chapter\s*2|2\s*/\s*2', nodes) is not None):
+            print('Player shows Chapter 2 in the accessibility hierarchy.', flush=True)
+            return True
+        # Animated views can keep Android's accessibility dumper from going idle.
+        # Verify the title and chapter on the actual rendered screen in that case.
+        png = ROOT / 'post-tap.png'
+        try:
+            with png.open('wb') as fh:
+                sp.run(['adb', 'exec-out', 'screencap', '-p'], stdout=fh, timeout=8, check=True)
+            words = sp.run(['tesseract', str(png), 'stdout', '--psm', '11'],
+                           text=True, capture_output=True, timeout=8, check=True).stdout
+        except (sp.TimeoutExpired, sp.CalledProcessError) as e:
+            print('Post-tap screenshot text unavailable:', type(e).__name__, flush=True)
+            return False
+        print('Post-tap screen text:', ' '.join(words.split())[:550], flush=True)
+        return bool(in_app() and
+                    re.search(r'\bvie[ -]*acceptance\b', words, re.I) and
+                    re.search(r'\bchapter\s*2\b|2\s*/\s*2', words, re.I) and
+                    re.search(r'\b(?:pause|fully generated|speed|\d\d:\d\d)\b', words, re.I))
+    until(rendered_player, 'same EPUB and Chapter 2 visible on the full player', 40)
     assert identity() == same_session, 'Media session or process was replaced'
     print(f'Usable Player reached in {time.monotonic()-t_start:.2f}s (including UI polling).', flush=True)
     after = int(until(playing, 'session still playing after reopen', 20).group(1))
