@@ -34,9 +34,12 @@ def until(f, description, timeout=30, step=1):
     raise AssertionError(f'Timed out: {description}')
 
 
-def tree():
+def tree(windows=False):
     shell("rm", "-f", "/sdcard/vie-smoke.xml", check=False)
-    shell('uiautomator', 'dump', '/sdcard/vie-smoke.xml', check=False)
+    flags = ['--windows'] if windows else []
+    outcome = shell('uiautomator', 'dump', *flags, '/sdcard/vie-smoke.xml', check=False)
+    if windows:
+        print('Shade accessibility:', outcome.strip(), flush=True)
     xml = shell('cat', '/sdcard/vie-smoke.xml', check=False)
     try:
         return list(ET.fromstring(xml).iter('node'))
@@ -170,15 +173,58 @@ def check_recents():
     if activity_exists():
         raise AssertionError('Swipe did not remove the Vie activity from Recents')
     before = int(until(playing, 'playback session survives activity dismissal', 15).group(1))
-    shell('cmd', 'statusbar', 'expand-notifications')
-    time.sleep(2)
-    if find(r'Vie Offline Acceptance|vie-acceptance') is None:
-        # Android 15 may put the media card under expanded Quick Settings.
-        shell('cmd', 'statusbar', 'expand-settings')
-    tap(r'Vie Offline Acceptance|vie-acceptance', 15)
+    def identity():
+        dump = media()
+        record = re.search(r'media-session ' + re.escape(PKG) + r'/media-session/(\d+)', dump)
+        process = shell('pidof', PKG, check=False).strip()
+        return (record.group(1), process) if record and process else None
+
+    same_session = until(identity, 'original active Vie media session')
+    shell('input', 'keyevent', 'KEYCODE_HOME')
+    age = shell('getprop', 'ro.build.version.sdk').strip()
+
+    def shade_title(windows):
+        nodes = tree(windows)
+        # Select the actual title label, not a card wrapper whose center may hit seek.
+        matches = [n for n in nodes if (n.get('package') == 'com.android.systemui' and
+                   any(re.fullmatch(r'Vie Offline Acceptance|vie-acceptance', v, re.I)
+                       for v in attrs(n)[:2]))]
+        def area(n):
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.attrib.get('bounds','[0,0][0,0]')))
+            size = (x2-x1)*(y2-y1)
+            return size if size > 0 else 10**12
+        return min(matches, key=area) if matches else None
+
+    tap_target = None
+    for surface in ('expand-notifications', 'expand-settings'):
+        shell('cmd', 'statusbar', surface)
+        time.sleep(1.5)
+        png = ROOT / f'{surface}.png'
+        with png.open('wb') as fh:
+            sp.run(['adb', 'exec-out', 'screencap', '-p'], stdout=fh, timeout=15, check=True)
+        print(f'SystemUI {surface}: SDK {age}, captured {png.stat().st_size} PNG bytes', flush=True)
+        tap_target = shade_title(False)
+        if tap_target is None:
+            tap_target = shade_title(True)
+        if tap_target is not None:
+            break
+    if tap_target is None:
+        d = shell('dumpsys', 'notification', check=False)
+        print('Posted Vie entries:', '\n'.join(line for line in d.splitlines()
+              if PKG in line and 'NotificationRecord' in line)[-3500:], flush=True)
+        md = shell('dumpsys', 'activity', 'service', 'com.android.systemui/.SystemUIService',
+                   'MediaDataRepository', 'MediaCarouselController', check=False)
+        print('Vie media visibility:', '\n'.join(line for line in md.splitlines()
+              if PKG in line or 'visiblePlayer' in line or 'swiped' in line.lower())[-3500:], flush=True)
+        raise AssertionError('Could not locate the actual SystemUI notification title to tap')
+    t_start = time.monotonic()
+    print('Tapping actual SystemUI node:', attrs(tap_target), tap_target.get('bounds'), flush=True)
+    tap_node(tap_target)
     until(in_app, 'Vie is foreground after tapping the Android media card', 25)
     until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*2|2\s*/\s*2'),
           'same EPUB and chapter reopen', 30)
+    assert identity() == same_session, 'Media session or process was replaced'
+    print(f'Usable Player reached in {time.monotonic()-t_start:.2f}s (including UI polling).', flush=True)
     after = int(until(playing, 'session still playing after reopen', 20).group(1))
     if after + 1000 < before:
         raise AssertionError(f'Playback restarted: {before} before, {after} after')
@@ -232,6 +278,10 @@ def main():
     until(lambda: find(r'Chapter\s*2|2\s*/\s*2'), 'auto-advance to Chapter 2', 100, 2)
     until(playing, 'offline Chapter 2 is playing', 60)
     print('PASS: offline EPUB generated, played, and auto-advanced to Chapter 2.', flush=True)
+    shell('input', 'keyevent', 'KEYCODE_BACK')
+    until(lambda: find(r'^Edit document$') is None and find(r'^Add document$') is not None,
+          'full Player is minimized to library/home', 15)
+    until(playing, 'same EPUB still playing with full Player minimized', 10)
     check_recents()
 
 
