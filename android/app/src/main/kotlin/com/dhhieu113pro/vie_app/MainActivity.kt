@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ryanheise.audioservice.AudioService
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -19,6 +20,7 @@ class MainActivity : AudioServiceActivity() {
     private var downloadChannel: MethodChannel? = null
     private var playbackLaunchChannel: MethodChannel? = null
     private var playerRequested = false
+    private var openedFromPlaybackNotification = false
     private val engineInstalledListener: (String) -> Unit = { id ->
         downloadChannel?.invokeMethod("engineInstalled", id)
     }
@@ -42,7 +44,8 @@ class MainActivity : AudioServiceActivity() {
         // during playback. Let Android/Flutter release the splash on draw,
         // without waiting for Dart startup to run in that engine again.
         installSplashScreen()
-        playerRequested = isPlaybackNotification(intent)
+        openedFromPlaybackNotification = isPlaybackNotification(intent)
+        playerRequested = openedFromPlaybackNotification
         prepareNativeReader()
         super.onCreate(savedInstanceState)
         if (playerRequested) playbackLaunchChannel?.invokeMethod("playerRequested", null)
@@ -56,6 +59,12 @@ class MainActivity : AudioServiceActivity() {
             }
         }
     }
+
+    // A media tap can attach a new Activity to AudioService's running engine.
+    // Use a fresh TextureView so this Activity does not wait on the SurfaceView
+    // first-draw gate. Ordinary launches keep the default renderer.
+    override fun getRenderMode(): RenderMode =
+        if (openedFromPlaybackNotification) RenderMode.texture else super.getRenderMode()
 
     private fun prepareNativeReader() {
         val installed = File(filesDir, "vieneu-models")
