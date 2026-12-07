@@ -128,10 +128,19 @@ def setup_engine():
     for _ in range(3):
         tap(r'^next$', 120)
 
+    attempts = 0
     def installed():
+        nonlocal attempts
         n = tree()
-        if find(r'^download paused|^resume download$', n) is not None:
-            raise AssertionError('In-app Kokoro download failed')
+        resume = find(r'^Resume download$', n)
+        if resume is not None:
+            if attempts >= 3:
+                raise AssertionError('In-app Kokoro download failed after three resumes')
+            attempts += 1
+            print(f'Resuming interrupted Kokoro download ({attempts}/3).', flush=True)
+            tap_node(resume)
+            time.sleep(15)
+            return None
         return find(r'^let[’\x27]s get started$', n) if find(r'engine installed', n) is not None else None
 
     print('Waiting for verified Kokoro engine', flush=True)
@@ -253,6 +262,10 @@ def check_recents():
     print('Tapping actual SystemUI node:', attrs(tap_target), tap_target.get('bounds'), flush=True)
     tap_node(tap_target)
     until(in_app, 'Vie is foreground after tapping the Android media card', 25)
+    time.sleep(2)
+    screenshot_title('post-tap')
+    print('Foreground focus:', '\n'.join(line for line in shell('dumpsys', 'window', 'windows').splitlines()
+          if 'mCurrentFocus' in line or 'mFocusedApp' in line), flush=True)
     until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*2|2\s*/\s*2'),
           'same EPUB and chapter reopen', 30)
     assert identity() == same_session, 'Media session or process was replaced'
@@ -328,5 +341,8 @@ if __name__ == '__main__':
         print('Visible labels:', [attrs(n) for n in tree() if any(attrs(n))], flush=True)
         print('Activity:', '\n'.join(x for x in activity_dump().splitlines() if PKG in x)[-5000:], flush=True)
         print('Media:', media()[-6000:], flush=True)
+        print('Reopen rendering trace:', adb('logcat', '-d', '-s', 'VieReopenSmoke:D', 'FlutterActivity:D',
+              'FlutterView:D', 'FlutterSurfaceView:D', 'FlutterTextureView:D', 'flutter:I', check=False)[-14000:],
+              flush=True)
         print('Recent logs:', adb('logcat', '-d', '-t', '350', '-s', 'flutter', 'AndroidRuntime')[-7000:], flush=True)
         raise

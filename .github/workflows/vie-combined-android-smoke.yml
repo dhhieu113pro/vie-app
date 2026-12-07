@@ -30,8 +30,10 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
-          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit a2826ca1567af875b72d876dfd26d5f8b710869e d3853339aa00157b581b568c53f3f9aef121fb16
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit a2826ca1567af875b72d876dfd26d5f8b710869e 6951c91f4f9208e56fbd59f6df1e5e6dd63a7df9
           test "$(bash scripts/prepare-vie.sh --revision)" = bbf703220a45a8e71b1c41dd9d42351371b18640
+      - name: Try texture rendering for notification-recreated Activity
+        run: cp scripts/MainActivity.reopen-probe.kt app/android/app/src/main/kotlin/com/dhhieu113pro/vie_app/MainActivity.kt
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.50.1'
