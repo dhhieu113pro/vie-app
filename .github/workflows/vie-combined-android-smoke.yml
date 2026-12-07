@@ -60,6 +60,8 @@ jobs:
           unzip -p "$apk" lib/x86_64/libvieffi.so > "$RUNNER_TEMP/packaged-vieffi.so"
           readelf -h "$RUNNER_TEMP/packaged-vieffi.so" | grep -F 'Advanced Micro Devices X86-64'
           readelf --dyn-syms --wide "$RUNNER_TEMP/packaged-vieffi.so" | grep -w vieneu_reader_replay_key_v1
+      - name: Make screenshot text recognition available
+        run: command -v tesseract || (sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr)
       - name: Run production Android reader and media-notification smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:

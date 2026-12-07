@@ -175,9 +175,19 @@ def check_recents():
     before = int(until(playing, 'playback session survives activity dismissal', 15).group(1))
     def identity():
         dump = media()
-        record = re.search(r'media-session ' + re.escape(PKG) + r'/media-session/(\d+)', dump)
+        records = re.finditer(
+            r'^    media-session ' + re.escape(PKG) + r'/media-session(?:/(\d+))? \(userId=\d+\)\s*$'
+            r'\n((?:      [^\n]*\n)+)', dump, re.M)
         process = shell('pidof', PKG, check=False).strip()
-        return (record.group(1), process) if record and process else None
+        for record in records:
+            details = record.group(2)
+            owner = re.search(r'\bownerPid=(\d+),', details)
+            intent = re.search(r'launchIntent=PendingIntent\{[0-9a-f]+: PendingIntentRecord\{([0-9a-f]+) ', details)
+            if 'active=true' in details and owner and owner.group(1) == process:
+                token = record.group(1) or (intent.group(1) if intent else None)
+                if token:
+                    return (token, process)
+        return None
 
     same_session = until(identity, 'original active Vie media session')
     shell('input', 'keyevent', 'KEYCODE_HOME')
@@ -195,17 +205,38 @@ def check_recents():
             return size if size > 0 else 10**12
         return min(matches, key=area) if matches else None
 
+    def screenshot_title(surface):
+        png = ROOT / f'{surface}.png'
+        with png.open('wb') as fh:
+            sp.run(['adb', 'exec-out', 'screencap', '-p'], stdout=fh, timeout=15, check=True)
+        for psm in ('11', '6'):
+            tsv = sp.run(['tesseract', str(png), 'stdout', '--psm', psm, 'tsv'],
+                         text=True, capture_output=True, timeout=10, check=True).stdout
+            words = [line.split('\t', 11) for line in tsv.splitlines()[1:]]
+            words = [row for row in words if len(row) == 12 and row[0] == '5']
+            print(f'SystemUI {surface}: API {age}, OCR words:', [row[-1] for row in words], flush=True)
+            for i, row in enumerate(words):
+                for group in (words[i:i+1], words[i:i+2], words[i:i+3]):
+                    if len(group) == 0 or any(k[1:5] != row[1:5] for k in group):
+                        continue
+                    name = re.sub('[^a-z]', '', ''.join(k[-1] for k in group).lower())
+                    if name not in ('vieacceptance', 'vieofflineacceptance'):
+                        continue
+                    x1, y1 = min(int(k[6]) for k in group), min(int(k[7]) for k in group)
+                    x2 = max(int(k[6])+int(k[8]) for k in group)
+                    y2 = max(int(k[7])+int(k[9]) for k in group)
+                    return ET.Element('node', {'text': 'OCR: '+ ' '.join(k[-1] for k in group),
+                                               'bounds': f'[{x1},{y1}][{x2},{y2}]'})
+        return None
+
     tap_target = None
     for surface in ('expand-notifications', 'expand-settings'):
         shell('cmd', 'statusbar', surface)
         time.sleep(1.5)
-        png = ROOT / f'{surface}.png'
-        with png.open('wb') as fh:
-            sp.run(['adb', 'exec-out', 'screencap', '-p'], stdout=fh, timeout=15, check=True)
-        print(f'SystemUI {surface}: SDK {age}, captured {png.stat().st_size} PNG bytes', flush=True)
-        tap_target = shade_title(False)
-        if tap_target is None:
-            tap_target = shade_title(True)
+        # Animated playback can prevent uiautomator from ever reaching idle.
+        tap_target = screenshot_title(surface)
+        if tap_target is None and age == '29':
+            tap_target = shade_title(False)
         if tap_target is not None:
             break
     if tap_target is None:
@@ -217,6 +248,7 @@ def check_recents():
         print('Vie media visibility:', '\n'.join(line for line in md.splitlines()
               if PKG in line or 'visiblePlayer' in line or 'swiped' in line.lower())[-3500:], flush=True)
         raise AssertionError('Could not locate the actual SystemUI notification title to tap')
+    before = int(until(playing, 'same media playback just before actual tap', 15).group(1))
     t_start = time.monotonic()
     print('Tapping actual SystemUI node:', attrs(tap_target), tap_target.get('bounds'), flush=True)
     tap_node(tap_target)
@@ -228,6 +260,10 @@ def check_recents():
     after = int(until(playing, 'session still playing after reopen', 20).group(1))
     if after + 1000 < before:
         raise AssertionError(f'Playback restarted: {before} before, {after} after')
+    def advancing():
+        sample = playing()
+        return sample and int(sample.group(1)) > after
+    until(advancing, 'media keeps advancing after the player opens', 15)
     print(f'PASS: same EPUB Chapter 2 and playing media session reopened ({before} -> {after} ms).', flush=True)
 
 
