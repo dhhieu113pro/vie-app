@@ -248,8 +248,10 @@ def check_recents():
         time.sleep(1.5)
         # Animated playback can prevent uiautomator from ever reaching idle.
         tap_target = screenshot_title(surface)
-        if tap_target is None and age == '29':
+        if tap_target is None and (age == '29' or surface == 'expand-settings'):
             tap_target = shade_title(False)
+            if tap_target is None and age != '29':
+                tap_target = shade_title(True)
         if tap_target is not None:
             break
     if tap_target is None:
