@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.system.Os
 import android.util.Log
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.ryanheise.audioservice.AudioService
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -16,8 +18,9 @@ class MainActivity : AudioServiceActivity() {
     private val audioExport = AudioExport(this)
     private val notificationPermission = NotificationPermission(this)
     private var downloadChannel: MethodChannel? = null
-    private var startupChannel: MethodChannel? = null
-    @Volatile private var startupComplete = false
+    private var playbackLaunchChannel: MethodChannel? = null
+    private var playerRequested = false
+    private var openedFromPlaybackNotification = false
     private val engineInstalledListener: (String) -> Unit = { id ->
         downloadChannel?.invokeMethod("engineInstalled", id)
     }
@@ -37,10 +40,15 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
-        splashScreen.setKeepOnScreenCondition { !startupComplete }
+        // AudioService can reuse the Dart engine when a new activity reopens
+        // during playback. Let Android/Flutter release the splash on draw,
+        // without waiting for Dart startup to run in that engine again.
+        installSplashScreen()
+        openedFromPlaybackNotification = isPlaybackNotification(intent)
+        playerRequested = openedFromPlaybackNotification
         prepareNativeReader()
         super.onCreate(savedInstanceState)
+        if (playerRequested) playbackLaunchChannel?.invokeMethod("playerRequested", null)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val notifications = getSystemService(NotificationManager::class.java)
             notifications.deleteNotificationChannel("vtts-server")
@@ -51,6 +59,12 @@ class MainActivity : AudioServiceActivity() {
             }
         }
     }
+
+    // A media tap can attach a new Activity to AudioService's running engine.
+    // Use a fresh TextureView so this Activity does not wait on the SurfaceView
+    // first-draw gate. Ordinary launches keep the default renderer.
+    override fun getRenderMode(): RenderMode =
+        if (openedFromPlaybackNotification) RenderMode.texture else super.getRenderMode()
 
     private fun prepareNativeReader() {
         val installed = File(filesDir, "vieneu-models")
@@ -73,10 +87,18 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (isPlaybackNotification(intent)) {
+            playerRequested = true
+            playbackLaunchChannel?.invokeMethod("playerRequested", null)
+        }
         if (intent.action == EngineDownloadService.OPEN) {
             downloadChannel?.invokeMethod("openDownload", intent.getStringExtra(EngineDownloadService.MODEL_ID))
         }
     }
+
+    private fun isPlaybackNotification(intent: Intent?): Boolean =
+        intent != null && intent.action == AudioService.NOTIFICATION_CLICK_ACTION &&
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         if (EngineDownloadService.onInstalled === engineInstalledListener) {
@@ -84,8 +106,8 @@ class MainActivity : AudioServiceActivity() {
         }
         downloadChannel?.setMethodCallHandler(null)
         downloadChannel = null
-        startupChannel?.setMethodCallHandler(null)
-        startupChannel = null
+        playbackLaunchChannel?.setMethodCallHandler(null)
+        playbackLaunchChannel = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vieneu/permissions")
             .setMethodCallHandler(null)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -93,11 +115,14 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        startupChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vieneu/startup").apply {
+        playbackLaunchChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "vieneu/playback-launch"
+        ).apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "complete") {
-                    startupComplete = true
-                    result.success(null)
+                if (call.method == "takePending") {
+                    val requested = playerRequested
+                    playerRequested = false
+                    result.success(requested)
                 } else {
                     result.notImplemented()
                 }
