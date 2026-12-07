@@ -124,7 +124,7 @@ def setup_engine():
     for _ in range(3):
         if find(r'^kokoro(?:\b|\s)') is not None:
             break
-        shell('input', 'swipe', '540', '1550', '540', '750', '320')
+        shell('input', 'swipe', '420', '1200', '420', '580', '320')
     tap(r'^kokoro(?:\b|\s)')
     tap(r'^download and continue$')
     for _ in range(3):
@@ -201,6 +201,8 @@ def check_recents():
         return None
 
     same_session = until(identity, 'original active Vie media session')
+    print('Pre-tap session and app PID:', same_session, flush=True)
+    print('Before tap memory:', shell('cat', '/proc/meminfo').splitlines()[:4], flush=True)
     shell('input', 'keyevent', 'KEYCODE_HOME')
     age = shell('getprop', 'ro.build.version.sdk').strip()
 
@@ -263,7 +265,12 @@ def check_recents():
     t_start = time.monotonic()
     print('Tapping actual SystemUI node:', attrs(tap_target), tap_target.get('bounds'), flush=True)
     tap_node(tap_target)
-    until(in_app, 'Vie is foreground after tapping the Android media card', 25)
+    def returned():
+        pid = shell('pidof', PKG, check=False).strip()
+        if pid != same_session[1]:
+            raise AssertionError(f'App process disappeared or changed on notification tap: {same_session[1]} -> {pid!r}')
+        return in_app()
+    until(returned, 'Vie is foreground after tapping the Android media card', 25)
     def rendered_player():
         nodes = tree()
         if (find(r'^Edit document$', nodes) is not None and
@@ -301,8 +308,8 @@ def check_recents():
 
 def main():
     adb('install', '-g', str(ROOT / 'app/build/app/outputs/flutter-apk/app-debug.apk'))
-    shell('wm', 'size', '1080x2280')
-    shell('wm', 'density', '280')
+    shell('wm', 'size', '840x1760')
+    shell('wm', 'density', '220')
     shell('cmd', 'overlay', 'enable-exclusive', '--user', '0', '--category',
           'com.android.internal.systemui.navbar.threebutton', check=False)
     shell('settings', 'put', 'global', 'window_animation_scale', '0')
@@ -321,10 +328,10 @@ def main():
     assert shell('settings', 'get', 'global', 'wifi_on').strip() == '0'
     tap(r'^Add document$')
     tap(r'^Import file$')
-    if find(r'vie-acceptance(?:\.epub)?') is None:
+    if find(r'^vie-acceptance\.epub$') is None:
         tap(r'Show roots|Open navigation drawer')
         tap(r'^Downloads$')
-    tap(r'vie-acceptance(?:\.epub)?')
+    tap(r'^vie-acceptance\.epub$')
     until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*1|1\s*/\s*2'), 'imported Chapter 1', 45)
     tap(r'^Play$')
     def ready_to_play():
@@ -360,6 +367,13 @@ if __name__ == '__main__':
         print('Visible labels:', [attrs(n) for n in tree() if any(attrs(n))], flush=True)
         print('Activity:', '\n'.join(x for x in activity_dump().splitlines() if PKG in x)[-5000:], flush=True)
         print('Media:', media()[-6000:], flush=True)
+        events = adb('logcat', '-d', '-b', 'events', '-b', 'system', check=False)
+        print('Runtime lifecycle and memory events:', '\n'.join(
+              line for line in events.splitlines() if any(k in line for k in
+                  (PKG, 'lowmemorykiller', 'lmkd', 'am_crash', 'am_kill', 'Force finishing')))[-17000:],
+              flush=True)
+        print('Kernel memory events:', '\n'.join(line for line in shell('dmesg', check=False).splitlines()
+              if any(k in line.lower() for k in ('oom', 'out of memory', 'killed process')))[-4500:], flush=True)
         print('Reopen rendering trace:', adb('logcat', '-d', '-s', 'VieReopenSmoke:D', 'FlutterActivity:D',
               'FlutterView:D', 'FlutterSurfaceView:D', 'FlutterTextureView:D', 'flutter:I', check=False)[-14000:],
               flush=True)
