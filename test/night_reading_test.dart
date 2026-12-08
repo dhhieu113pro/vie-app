@@ -96,9 +96,10 @@ void main() {
       settings: const NightReadingSettings(),
       systemDark: false,
     );
+    final audio = FakeAudioSink();
     final playback = PlaybackController(
       synthesis: FakeSynthesisClient(),
-      audio: FakeAudioSink(),
+      audio: audio,
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
     )..setDocument('Sample', 'The room is quiet.');
@@ -124,11 +125,16 @@ void main() {
       )),
     ));
     await tester.pumpAndSettle();
+    await playback.playDocument();
+    await tester.pumpAndSettle();
+    expect(playback.isPlaying, isTrue);
     final sentence = find.text('The room is quiet.');
     final editRoute = tester.element(find.byType(PlayerScreen));
     final originalPart = playback.documentPart;
     final originalText = playback.text;
-    final wasPlaying = playback.isPlaying;
+    final played = List<String>.of(audio.played);
+    final pauseCalls = audio.pauseCalls;
+    final stopCalls = audio.stopCalls;
     expect(Theme.of(tester.element(sentence)).brightness, Brightness.light);
     await tester.tap(button);
     await tester.pumpAndSettle();
@@ -136,7 +142,10 @@ void main() {
     expect(Theme.of(editRoute).brightness, Brightness.light);
     expect(playback.documentPart, originalPart);
     expect(playback.text, originalText);
-    expect(playback.isPlaying, wasPlaying);
+    expect(playback.isPlaying, isTrue);
+    expect(audio.played, played);
+    expect(audio.pauseCalls, pauseCalls);
+    expect(audio.stopCalls, stopCalls);
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
     expect(find.text('Home view'), findsOneWidget);

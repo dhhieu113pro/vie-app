@@ -16,7 +16,7 @@ class NightReadingScope extends InheritedNotifier<NightReadingController> {
       context.dependOnInheritedWidgetOfExactType<NightReadingScope>();
 
   @override
-  bool updateShouldNotify(NightReadingScope oldWidget) =>
+  bool updateShouldNotify(covariant NightReadingScope oldWidget) =>
       locale != oldWidget.locale || super.updateShouldNotify(oldWidget);
 }
 
@@ -45,10 +45,13 @@ class NightReadingFrame extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(end: 12),
                 child: Semantics(
+                  label: label,
+                  button: true,
                   toggled: active,
+                  onTap: scope.notifier!.toggle,
+                  excludeSemantics: true,
                   child: IconButton(
                     key: const Key('night-reading-toggle'),
-                    tooltip: label,
                     isSelected: active,
                     icon: const Icon(Icons.dark_mode_outlined),
                     selectedIcon: const Icon(Icons.dark_mode),
