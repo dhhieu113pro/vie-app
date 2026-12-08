@@ -13,6 +13,7 @@ import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_buffer.dart';
 import 'package:vie_app/theme/app_theme.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -135,6 +136,19 @@ class SettingsScreen extends StatelessWidget {
             ],
             _GroupLabel(s.generalSettings),
             _SettingsGroup([
+              if (NightReadingScope.of(context) != null)
+                _SettingRow(
+                  key: const Key('settings-night-reading'),
+                  icon: Icons.dark_mode_outlined,
+                  title: localeController.value.languageCode == 'vi'
+                      ? 'Đọc ban đêm'
+                      : 'Night Reading',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NightReadingSettingsPage(),
+                    ),
+                  ),
+                ),
               _SettingRow(
                 key: const Key('settings-language-appearance'),
                 icon: Icons.translate,

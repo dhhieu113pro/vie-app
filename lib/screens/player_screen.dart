@@ -14,6 +14,7 @@ import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 /// Stitch "Text Reader - Active Playback" as a full-screen, minimizable player.
 class PlayerScreen extends StatelessWidget {
@@ -72,11 +73,13 @@ class PlayerScreen extends StatelessWidget {
               _header(context, s, p, book),
               const SizedBox(height: 10),
               Expanded(
-                child: _SectionList(
-                  key: ValueKey(playback?.documentPart),
-                  playback: playback,
-                  activeIndex: playback?.activeIndex ?? -1,
-                  strings: s,
+                child: NightReadingSurface(
+                  child: _SectionList(
+                    key: ValueKey(playback?.documentPart),
+                    playback: playback,
+                    activeIndex: playback?.activeIndex ?? -1,
+                    strings: s,
+                  ),
                 ),
               ),
               const Divider(height: 1),
@@ -634,8 +637,12 @@ class _SectionListState extends State<_SectionList> {
     final sections = playback?.sections ?? const <SectionState>[];
     final colors = Theme.of(context).colorScheme;
     final p = AppPalette.of(context);
+    final night = NightReadingSurface.enabled(context);
     if (sections.isEmpty || playback == null) {
-      return Text(widget.strings.noPlaybackAudio, style: AppType.bodyMd);
+      return Text(
+        widget.strings.noPlaybackAudio,
+        style: AppType.bodyMd.copyWith(color: night ? NightReadingSurface.ink : null),
+      );
     }
     return ListView.builder(
       controller: _scroll,
@@ -655,7 +662,9 @@ class _SectionListState extends State<_SectionList> {
               key: Key('player-section-$i'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: highlighted ? p.highlight : Colors.transparent,
+                color: highlighted
+                    ? (night ? NightReadingSurface.highlight : p.highlight)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -667,8 +676,9 @@ class _SectionListState extends State<_SectionList> {
                       section.text,
                       style: AppType.bodyLg.copyWith(
                         color: ready || highlighted
-                            ? p.ink
+                            ? (night ? NightReadingSurface.ink : p.ink)
                             : colors.outline,
+                        height: night ? 1.6 : null,
                       ),
                     ),
                   ),

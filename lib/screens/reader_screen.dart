@@ -16,6 +16,7 @@ import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 /// Document reading and full-text editing.
 class ReaderScreen extends StatefulWidget {
@@ -311,6 +312,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Widget _sectionRow(
+    BuildContext context,
     int index,
     SectionState section,
     PlaybackController? playback,
@@ -351,6 +353,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   section.text,
                   style: AppType.bodyMd.copyWith(
                     color: ready ? colors.onSurface : colors.outline,
+                    height: NightReadingSurface.enabled(context) ? 1.6 : null,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -459,7 +462,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       const SizedBox(height: 8),
       Expanded(
-        child: _editing ? _textEditor(s) : _cardBody(s, widget.playback),
+        child: _editing
+            ? _textEditor(s)
+            : NightReadingSurface(
+                child: Builder(
+                  builder: (context) => _cardBody(context, s, widget.playback),
+                ),
+              ),
       ),
       const SizedBox(height: 8),
       if (!_editing) _speechControls(s, widget.playback),
@@ -621,14 +630,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
     ],
   );
 
-  Widget _cardBody(AppStrings s, PlaybackController? playback) {
+  Widget _cardBody(
+    BuildContext context,
+    AppStrings s,
+    PlaybackController? playback,
+  ) {
     if (playback == null) {
-      return _documentBody(s, null, _previewSections, active: false);
+      return _documentBody(context, s, null, _previewSections, active: false);
     }
     if (_isLoaded(playback) && playback.documentPart == null) {
       _cachedPreviewKey = null;
       _cachedPreview = null;
       return _documentBody(
+        context,
         s,
         playback,
         playback.sections.take(playback.documentSectionCount).toList(),
@@ -644,6 +658,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return FutureBuilder<List<SectionState>>(
       future: _cachedPreview,
       builder: (context, snapshot) => _documentBody(
+        context,
         s,
         playback,
         snapshot.connectionState == ConnectionState.done
@@ -655,6 +670,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Widget _documentBody(
+    BuildContext context,
     AppStrings s,
     PlaybackController? playback,
     List<SectionState> sections, {
@@ -798,7 +814,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           color: paragraphColor(number),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _sectionRow(sectionIndex, section, playback, active),
+            child: _sectionRow(context, sectionIndex, section, playback, active),
           ),
         );
       },

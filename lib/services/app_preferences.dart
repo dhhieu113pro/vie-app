@@ -4,19 +4,21 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/theme/app_theme.dart';
 
+import 'night_reading.dart';
 import 'playback.dart';
 
 class AppPreferences {
   AppPreferences._(this.file, this._values);
 
   final File file;
-  (Locale, ThemeMode, double, int) _values;
+  (Locale, ThemeMode, double, int, NightReadingSettings) _values;
   Future<void> _pending = Future.value();
 
   Locale get locale => _values.$1;
   ThemeMode get theme => _values.$2;
   double get speed => _values.$3;
   int get paragraphPauseSeconds => _values.$4;
+  NightReadingSettings get nightReading => _values.$5;
 
   static Future<AppPreferences> load(
     File file, {
@@ -29,6 +31,7 @@ class AppPreferences {
       AppTheme.defaultMode,
       1.0,
       PlaybackController.defaultParagraphPauseSeconds,
+      const NightReadingSettings(),
     );
     try {
       final data = jsonDecode(await file.readAsString());
@@ -51,6 +54,7 @@ class AppPreferences {
           pause is int && PlaybackController.paragraphPauseOptions.contains(pause)
               ? pause
               : defaults.$4,
+          NightReadingSettings.fromJson(data['nightReading']),
         ));
       }
     } on FileSystemException {
@@ -65,9 +69,16 @@ class AppPreferences {
     Locale locale,
     ThemeMode theme,
     double speed,
-    int paragraphPauseSeconds,
-  ) {
-    final next = (locale, theme, speed, paragraphPauseSeconds);
+    int paragraphPauseSeconds, {
+    NightReadingSettings? nightReading,
+  }) {
+    final next = (
+      locale,
+      theme,
+      speed,
+      paragraphPauseSeconds,
+      nightReading ?? this.nightReading,
+    );
     if (_values == next) return _pending;
     _values = next;
     final contents = jsonEncode({
@@ -75,6 +86,7 @@ class AppPreferences {
       'theme': theme.name,
       'speed': speed,
       'paragraphPauseSeconds': paragraphPauseSeconds,
+      'nightReading': next.$5.toJson(),
     });
     _pending = _pending.then((_) async {
       try {
