@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class RecordVoiceScreen extends StatefulWidget {
   const RecordVoiceScreen({super.key, required this.locale});
@@ -168,6 +169,7 @@ class _RecordVoiceScreenState extends State<RecordVoiceScreen> {
           icon: const Icon(Icons.close),
         ),
         title: BrandedTitle(s.recordVoiceTitle),
+          actions: const [NightReadingButton()],
       ),
       body: SafeArea(
         child: ListView(

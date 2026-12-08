@@ -112,9 +112,12 @@ void main() {
       builder: (_, child) => NightReadingScope(
         controller: controller,
         locale: const Locale('en'),
-        child: NightReadingFrame(child: child!),
+        child: child!,
       ),
-      home: const Scaffold(body: Text('Home view')),
+      home: Scaffold(
+        appBar: AppBar(actions: const [NightReadingButton()]),
+        body: const Text('Home view'),
+      ),
     ));
     final button = find.byKey(const Key('night-reading-toggle'));
     expect(button, findsOneWidget);

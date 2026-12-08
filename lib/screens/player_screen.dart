@@ -181,6 +181,7 @@ class PlayerScreen extends StatelessWidget {
               )
             : null,
       ),
+      const NightReadingButton(),
     ],
   );
 

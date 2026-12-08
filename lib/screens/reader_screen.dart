@@ -438,6 +438,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     },
               child: Text(s.saveDocument),
             ),
+          const NightReadingButton(),
         ],
       ),
       if (_editing && !_hasPreview && widget.examples.isNotEmpty)

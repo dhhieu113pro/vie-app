@@ -7,6 +7,7 @@ import 'package:vie_app/widgets/document_text_editor.dart';
 import 'package:vie_app/widgets/playback_settings_controls.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class HomeScene extends StatefulWidget {
   const HomeScene({
@@ -73,11 +74,13 @@ class _HomeSceneState extends State<HomeScene> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             children: [
-              BrandedTitle(
-                appTitle,
-                style: theme.textTheme.headlineMedium,
-                logoSize: 40,
-                maxLines: 2,
+              NightReadingTitle(
+                child: BrandedTitle(
+                  appTitle,
+                  style: theme.textTheme.headlineMedium,
+                  logoSize: 40,
+                  maxLines: 2,
+                ),
               ),
               if (widget.playback?.playbackTitle case final title?) ...[
                 const SizedBox(height: 16),

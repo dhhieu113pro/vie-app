@@ -20,58 +20,49 @@ class NightReadingScope extends InheritedNotifier<NightReadingController> {
       locale != oldWidget.locale || super.updateShouldNotify(oldWidget);
 }
 
-/// An app-level control stays reachable on tabs, pushed screens, and setup
-/// without covering a route's own top-right actions.
-class NightReadingFrame extends StatelessWidget {
-  const NightReadingFrame({super.key, required this.child});
+/// A shared quick action placed in each route's existing header.
+class NightReadingButton extends StatelessWidget {
+  const NightReadingButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = NightReadingScope.of(context);
+    if (scope == null) return const SizedBox.shrink();
+    final controller = scope.notifier!;
+    final active = controller.active;
+    final label = scope.locale.languageCode == 'vi'
+        ? 'Đọc ban đêm'
+        : 'Night Reading';
+    return Semantics(
+      label: label,
+      button: true,
+      toggled: active,
+      onTap: controller.toggle,
+      excludeSemantics: true,
+      child: IconButton(
+        key: const Key('night-reading-toggle'),
+        tooltip: label,
+        isSelected: active,
+        icon: const Icon(Icons.dark_mode_outlined),
+        selectedIcon: const Icon(Icons.dark_mode),
+        onPressed: controller.toggle,
+      ),
+    );
+  }
+}
+
+class NightReadingTitle extends StatelessWidget {
+  const NightReadingTitle({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final scope = NightReadingScope.of(context)!;
-    final active = scope.notifier!.active;
-    final vi = scope.locale.languageCode == 'vi';
-    final label = vi ? 'Đọc ban đêm' : 'Night Reading';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (NightReadingScope.of(context) == null) return child;
+    return Row(
       children: [
-        Material(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: SafeArea(
-            bottom: false,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 12),
-                child: Semantics(
-                  label: label,
-                  button: true,
-                  toggled: active,
-                  onTap: scope.notifier!.toggle,
-                  excludeSemantics: true,
-                  child: IconButton(
-                    key: const Key('night-reading-toggle'),
-                    isSelected: active,
-                    icon: const Icon(Icons.dark_mode_outlined),
-                    selectedIcon: const Icon(Icons.dark_mode),
-                    onPressed: scope.notifier!.toggle,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(48),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: child,
-          ),
-        ),
+        Expanded(child: child),
+        const NightReadingButton(),
       ],
     );
   }
@@ -172,7 +163,10 @@ class NightReadingSettingsPage extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(label('Night Reading', 'Đọc ban đêm'))),
+      appBar: AppBar(
+        title: Text(label('Night Reading', 'Đọc ban đêm')),
+        actions: const [NightReadingButton()],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

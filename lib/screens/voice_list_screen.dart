@@ -9,6 +9,7 @@ import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/voice_profiles.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class VoiceListScreen extends StatefulWidget {
   const VoiceListScreen({
@@ -121,6 +122,7 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
               ? BackButton(key: const Key('voice-list-back'))
               : null,
           title: BrandedTitle(strings.voicePicker),
+          actions: const [NightReadingButton()],
           bottom: TabBar(
             tabs: [
               Tab(

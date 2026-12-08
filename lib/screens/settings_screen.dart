@@ -61,7 +61,9 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            BrandedTitle(s.settingsTitle, style: theme.textTheme.headlineLarge),
+            NightReadingTitle(
+              child: BrandedTitle(s.settingsTitle, style: theme.textTheme.headlineLarge),
+            ),
             const SizedBox(height: 16),
             if (showReaderSettings) ...[
               _GroupLabel(s.voiceAndReader),
@@ -220,6 +222,19 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: s.setupSubtitle,
                 onTap: onOpenWelcome,
               ),
+              if (NightReadingScope.of(context) != null)
+                _SettingRow(
+                  key: const Key('settings-night-reading'),
+                  icon: Icons.dark_mode_outlined,
+                  title: localeController.value.languageCode == 'vi'
+                      ? 'Đọc ban đêm'
+                      : 'Night Reading',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NightReadingSettingsPage(),
+                    ),
+                  ),
+                ),
             ]),
           ],
         ),
@@ -255,6 +270,7 @@ class _LanguageAppearanceScreen extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(
           leadingWidth: 136,
+          actions: const [NightReadingButton()],
           leading: TextButton.icon(
             key: const Key('settings-appearance-back'),
             onPressed: () => Navigator.of(context).pop(),

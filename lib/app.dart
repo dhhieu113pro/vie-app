@@ -137,7 +137,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             child: NightReadingScope(
               controller: _nightReading,
               locale: locale,
-              child: NightReadingFrame(child: child!),
+              child: child!,
             ),
           ),
           theme: AppTheme.light(),

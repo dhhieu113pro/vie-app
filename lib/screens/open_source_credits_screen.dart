@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:vie_app/app_brand.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class OpenSourceCreditsScreen extends StatelessWidget {
   const OpenSourceCreditsScreen({super.key, required this.strings});
@@ -30,7 +31,10 @@ class OpenSourceCreditsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: BrandedTitle(strings.openSourceCredits)),
+    appBar: AppBar(
+        title: BrandedTitle(strings.openSourceCredits),
+        actions: const [NightReadingButton()],
+      ),
     body: SafeArea(
       top: false,
       child: ListView(
