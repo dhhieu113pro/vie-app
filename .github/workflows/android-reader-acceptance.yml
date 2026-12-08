@@ -1,0 +1,98 @@
+name: Vie Android emulator acceptance
+
+# Explicit opt-in: this builds native libraries and downloads one speech model
+# per disposable emulator; normal PR checks do not depend on these jobs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    if: github.repository == 'dhhieu113pro/vie-app'
+    name: ${{ matrix.scenario }} (Android API ${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 29
+            scenario: notification
+          - api: 35
+            scenario: notification
+          - api: 35
+            scenario: replay
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - name: Read the selected app's pinned Vie core revision
+        id: vie-core
+        run: |
+          set -euo pipefail
+          revision=$(bash scripts/prepare-vie.sh --revision)
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned Vie core
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          repository: dhhieu113pro/vie
+          ref: ${{ steps.vie-core.outputs.revision }}
+          path: .vie/ci-source
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.1'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          targets: x86_64-linux-android
+      - name: Configure native build tools and emulator
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev cmake tesseract-ocr
+          ndk_version=28.2.13676358
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$ndk_version"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
+      - name: Build the pinned Vie core for x86_64
+        env:
+          VIE_CORE_REVISION: ${{ steps.vie-core.outputs.revision }}
+        run: |
+          set -euo pipefail
+          source_dir="$PWD/.vie/ci-source"
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$VIE_CORE_REVISION"
+          CARGO_TARGET_DIR="$source_dir/target" "$source_dir/scripts/build-android.sh" x86_64-linux-android
+          native="$source_dir/target/x86_64-linux-android/release"
+          dest=android/app/src/main/jniLibs/x86_64
+          mkdir -p "$dest"
+          for library in libvieffi.so libonnxruntime.so libsea_g2p_rs.so libc++_shared.so; do
+            test -s "$native/$library"
+            install -m 644 "$native/$library" "$dest/$library"
+          done
+          # The checkout contains no reusable data; remove build output before booting the emulator.
+          rm -rf -- "$source_dir/target" "$source_dir/third_party/x86_64-linux-android"
+          df -h "$ANDROID_HOME" "$RUNNER_TEMP"
+      - name: Build and check the x86_64 debug APK
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub --target-platform android-x64
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          for library in libvieffi.so libonnxruntime.so libsea_g2p_rs.so libc++_shared.so; do
+            unzip -p "$apk" "lib/x86_64/$library" > "$RUNNER_TEMP/$library"
+            readelf -h "$RUNNER_TEMP/$library" | grep -F 'Advanced Micro Devices X86-64'
+          done
+          readelf --dyn-syms --wide "$RUNNER_TEMP/libvieffi.so" | grep -w vieneu_reader_replay_key_v1
+      - name: Run the offline EPUB smoke
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: python3 scripts/android-reader-acceptance.py ${{ matrix.scenario }} --apk build/app/outputs/flutter-apk/app-debug.apk
