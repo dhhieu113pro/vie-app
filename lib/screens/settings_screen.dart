@@ -138,19 +138,6 @@ class SettingsScreen extends StatelessWidget {
             ],
             _GroupLabel(s.generalSettings),
             _SettingsGroup([
-              if (NightReadingScope.of(context) != null)
-                _SettingRow(
-                  key: const Key('settings-night-reading'),
-                  icon: Icons.dark_mode_outlined,
-                  title: localeController.value.languageCode == 'vi'
-                      ? 'Đọc ban đêm'
-                      : 'Night Reading',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NightReadingSettingsPage(),
-                    ),
-                  ),
-                ),
               _SettingRow(
                 key: const Key('settings-language-appearance'),
                 icon: Icons.translate,
