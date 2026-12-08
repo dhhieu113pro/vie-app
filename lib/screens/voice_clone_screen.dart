@@ -8,6 +8,7 @@ import '../services/cit_playback.dart';
 import '../services/voice_clone.dart';
 import 'create_voice_screen.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class VoiceCloneScreen extends StatefulWidget {
   const VoiceCloneScreen({
@@ -141,6 +142,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
     appBar: AppBar(
       title: const BrandedTitle('Giọng của tôi'),
       actions: [
+            const NightReadingButton(),
         IconButton(
           key: const Key('voice-clone-tips'),
           tooltip: 'Mẹo thu âm',

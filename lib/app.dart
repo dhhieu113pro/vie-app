@@ -9,12 +9,14 @@ import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/model_download.dart';
+import 'package:vie_app/services/night_reading.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
 import 'package:vie_app/theme/app_theme.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 /// Root widget: owns locale and theme controllers and configures MaterialApp.
 class App extends StatefulWidget {
@@ -53,9 +55,10 @@ class App extends StatefulWidget {
   State<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> {
+class _AppState extends State<App> with WidgetsBindingObserver {
   late final LocaleController _locale;
   late final ThemeModeController _themeMode;
+  late final NightReadingController _nightReading;
 
   @override
   void initState() {
@@ -65,7 +68,27 @@ class _AppState extends State<App> {
     _themeMode = ThemeModeController(
       widget.preferences?.theme ?? AppTheme.defaultMode,
     )..addListener(_savePreferences);
+    _nightReading = NightReadingController(
+      settings: widget.preferences?.nightReading ?? const NightReadingSettings(),
+      systemDark: _systemDark,
+    )..addListener(_savePreferences);
+    WidgetsBinding.instance.addObserver(this);
     widget.playback?.addListener(_savePreferences);
+  }
+
+  bool get _systemDark =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+      Brightness.dark;
+
+  @override
+  void didChangePlatformBrightness() =>
+      _nightReading.refresh(systemDark: _systemDark);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _nightReading.refresh(systemDark: _systemDark);
+    }
   }
 
   @override
@@ -85,6 +108,7 @@ class _AppState extends State<App> {
       playback?.speed ?? 1.0,
       playback?.paragraphPauseSeconds ??
           PlaybackController.defaultParagraphPauseSeconds,
+      nightReading: _nightReading.settings,
     );
   }
 
@@ -92,6 +116,8 @@ class _AppState extends State<App> {
   void dispose() {
     widget.playback?.removeListener(_savePreferences);
     _locale.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _nightReading.dispose();
     _themeMode.dispose();
     super.dispose();
   }
@@ -108,7 +134,11 @@ class _AppState extends State<App> {
           title: appTitle,
           builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: AppTheme.systemBars(Theme.of(context).brightness),
-            child: child!,
+            child: NightReadingScope(
+              controller: _nightReading,
+              locale: locale,
+              child: child!,
+            ),
           ),
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),

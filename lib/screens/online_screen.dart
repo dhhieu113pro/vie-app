@@ -10,6 +10,7 @@ import 'package:vie_app/services/online_audio_player.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 enum _View { loading, error, list, detail }
 
@@ -388,6 +389,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
                   icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
                   onPressed: () => setState(() => _grid = !_grid),
                 ),
+              const NightReadingButton(),
             ],
           ),
         ),

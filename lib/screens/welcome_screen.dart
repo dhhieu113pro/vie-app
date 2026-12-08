@@ -10,6 +10,7 @@ import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
@@ -308,6 +309,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: const BrandedTitle(appTitle, logoSize: 30),
+          actions: const [NightReadingButton()],
             centerTitle: false,
           ),
           body: SafeArea(

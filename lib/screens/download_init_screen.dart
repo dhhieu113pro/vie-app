@@ -5,6 +5,7 @@ import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/engine_packs.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class DownloadInitScreen extends StatefulWidget {
   const DownloadInitScreen({
@@ -148,7 +149,10 @@ class _DownloadInitScreenState extends State<DownloadInitScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: BrandedTitle(strings.downloadModel)),
+        appBar: AppBar(
+        title: BrandedTitle(strings.downloadModel),
+        actions: const [NightReadingButton()],
+      ),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),

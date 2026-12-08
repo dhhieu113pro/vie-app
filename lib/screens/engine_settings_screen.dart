@@ -9,6 +9,7 @@ import '../services/engine_packs.dart';
 import '../services/model_download.dart';
 import '../services/playback.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
+import 'package:vie_app/widgets/night_reading.dart';
 
 class EngineSettingsScreen extends StatefulWidget {
   const EngineSettingsScreen({
@@ -137,7 +138,10 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: BrandedTitle(s.engineList)),
+        appBar: AppBar(
+        title: BrandedTitle(s.engineList),
+        actions: const [NightReadingButton()],
+      ),
         body: SafeArea(
           child: FutureBuilder<EngineCatalog>(
             future: _catalog,
