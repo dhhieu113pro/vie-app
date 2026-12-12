@@ -219,77 +219,7 @@ def playback():
         tap(r'Show roots|Open navigation drawer')
         tap(r'^Downloads$')
     # Match the filename itself, not Android 15's adjacent Preview icon.
-    tap(r'^vie-acceptance\.epub changes the header semantics; identify the Player by
-    # its actionable Play control and later verify this EPUB's media title.
-    def open_reader():
-        nodes = tree()
-        player = find(r'^Play$', nodes)
-        if player is not None:
-            return player
-        document = find(r'vie-acceptance|Vie Offline Acceptance', nodes)
-        if in_app() and document is not None and find(r'^Add document$', nodes) is not None:
-            tap_node(document)
-        return None
-    until(open_reader, 'EPUB open with a Play control', 50)
-    with record('vie-foreground-media-playback'):
-        tap(r'^Play$')
-        def ready():
-            if m := playing():
-                return m
-            nodes = tree()
-            if find(r'^Fully generated$', nodes) is not None and find(r'^Play$', nodes) is not None:
-                return 'generated-paused'
-            return None
-        first = until(ready, 'offline EPUB audio generated', 120)
-        if first == 'generated-paused':
-            tap(r'^Play$')
-        m = until(playing, 'media session actively playing', 35)
-        go_home()
-        shade()
-        time.sleep(5)
-        assert not in_app()
-        later = until(playing, 'offline audio still playing in the background', 15)
-        assert 'isForeground=true' in service('media'), 'media service not foreground'
-        print('PASS: media session still playing after Home; positions', m.group(1), later.group(1), flush=True)
-        shell('cmd', 'statusbar', 'expand-settings', check=False)
-        time.sleep(3)
-        # Exercise the user's media control on Android via key event after
-        # displaying the media card. No tap on a guessed notification region.
-        shell('input', 'keyevent', 'KEYCODE_MEDIA_PAUSE')
-        time.sleep(2)
-        shell('input', 'keyevent', 'KEYCODE_MEDIA_PLAY')
-        until(playing, 'media session resumes while Vie stays backgrounded', 15)
-        shell('cmd', 'statusbar', 'collapse', check=False)
-        shell('am', 'start', '-W', '-n', PKG + '/.MainActivity')
-        time.sleep(3)
-
-
-def main():
-    if shell('getprop', 'ro.kernel.qemu').strip() != '1':
-        raise SystemExit('This harness is intended for a disposable emulator only.')
-    adb('install', '-g', os.environ['VIE_RECORD_APK'])
-    shell('wm', 'size', '720x1600')
-    shell('wm', 'density', '220')
-    shell('settings', 'put', 'system', 'show_touches', '1')
-    shell('settings', 'put', 'system', 'screen_off_timeout', '600000')
-    shell('cmd', 'overlay', 'enable-exclusive', '--user', '0', '--category',
-          'com.android.internal.systemui.navbar.threebutton', check=False)
-    shell('input', 'keyevent', 'KEYCODE_WAKEUP')
-    shell('wm', 'dismiss-keyguard', check=False)
-    shell('am', 'start', '-W', '-n', PKG + '/.MainActivity')
-    download()
-    playback()
-
-
-if __name__ == '__main__':
-    try:
-        main()
-    except Exception:
-        print('Visible labels:', [attrs(n) for n in tree() if any(attrs(n))], flush=True)
-        print('Vie activities:', '\n'.join(l for l in activity_dump().splitlines() if PKG in l)[-3000:], flush=True)
-        print('Recent Flutter logs:', adb('logcat', '-d', '-t', '350', '-s', 'flutter', 'AndroidRuntime')[-5000:], flush=True)
-        raise
-)
+    tap(r'^vie-acceptance\.epub$')
     # Night Reading changes the header semantics; identify the Player by
     # its actionable Play control and later verify this EPUB's media title.
     def open_reader():
