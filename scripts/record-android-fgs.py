@@ -219,7 +219,18 @@ def playback():
         tap(r'Show roots|Open navigation drawer')
         tap(r'^Downloads$')
     tap(r'vie-acceptance(?:\.epub)?')
-    until(lambda: find(r'^Edit document$') is not None and find(r'Chapter\s*1|1\s*/\s*2'), 'imported EPUB', 45)
+    # Night Reading changes the header semantics; identify the Player by
+    # its actionable Play control and later verify this EPUB's media title.
+    def open_reader():
+        nodes = tree()
+        player = find(r'^Play$', nodes)
+        if player is not None:
+            return player
+        document = find(r'vie-acceptance|Vie Offline Acceptance', nodes)
+        if in_app() and document is not None and find(r'^Add document$', nodes) is not None:
+            tap_node(document)
+        return None
+    until(open_reader, 'EPUB open with a Play control', 50)
     with record('vie-foreground-media-playback'):
         tap(r'^Play$')
         def ready():
@@ -271,4 +282,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        print('Visible labels:', [attrs(n) for n in tree() if any(attrs(n))], flush=True)
+        print('Vie activities:', '\n'.join(l for l in activity_dump().splitlines() if PKG in l)[-3000:], flush=True)
+        print('Recent Flutter logs:', adb('logcat', '-d', '-t', '350', '-s', 'flutter', 'AndroidRuntime')[-5000:], flush=True)
+        raise
