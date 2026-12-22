@@ -421,7 +421,7 @@ void main() {
     final preparation = c.playDocument();
     await synthesis.started('Hai.');
     expect(c.isBuffering, isFalse);
-    expect(audio.resumeCalls, 1);
+    expect(audio.played, isNotEmpty);
 
     synthesis.release('Hai.');
     await preparation;
