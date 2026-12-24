@@ -7,7 +7,6 @@ import 'package:vie_app/data/library.dart';
 import 'package:vie_app/data/reader_examples.dart';
 import 'package:vie_app/l10n/locale_controller.dart';
 import 'package:vie_app/l10n/strings.dart';
-import 'package:vie_app/screens/home_scene.dart';
 import 'package:vie_app/screens/library_screen.dart';
 import 'package:vie_app/screens/online_screen.dart';
 import 'package:vie_app/screens/player_screen.dart';
@@ -94,10 +93,12 @@ class _AppShellState extends State<AppShell> {
   late final LibraryStore _libraryStore =
       widget.libraryStore ?? LibraryStore(null);
   late final OnlineAudioPlayer _onlinePlayer = OnlineAudioPlayer();
+  Object? _savedPlace;
 
   @override
   void initState() {
     super.initState();
+    widget.playback?.addListener(_saveProgress);
     widget.playbackNotificationLaunch?.listen(_openPlayerFromNotification);
     if (Platform.isAndroid) {
       AndroidEngineDownloadClient.listen(
@@ -115,6 +116,10 @@ class _AppShellState extends State<AppShell> {
   @override
   void didUpdateWidget(covariant AppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.playback != widget.playback) {
+      oldWidget.playback?.removeListener(_saveProgress);
+      widget.playback?.addListener(_saveProgress);
+    }
     if (oldWidget.playbackNotificationLaunch != widget.playbackNotificationLaunch) {
       oldWidget.playbackNotificationLaunch?.listen(null);
       widget.playbackNotificationLaunch?.listen(_openPlayerFromNotification);
@@ -123,10 +128,33 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    widget.playback?.removeListener(_saveProgress);
     widget.playbackNotificationLaunch?.listen(null);
     if (Platform.isAndroid) AndroidEngineDownloadClient.listen();
     if (AppShell.onlineTabEnabled) _onlinePlayer.dispose();
     super.dispose();
+  }
+
+  void _saveProgress() {
+    final playback = widget.playback!;
+    // Playback notifies several times a second; the place changes by sentence.
+    final place = (
+      playback.text,
+      playback.documentPart,
+      playback.activeIndex,
+      playback.isPlaying,
+    );
+    if (place == _savedPlace) return;
+    final progress = playback.documentProgress;
+    if (progress == null) return;
+    _savedPlace = place;
+    final book = _playingBook(playback, null);
+    if (book == null || book.progress == progress && book.readAt != null) return;
+    unawaited(
+      _libraryStore.setProgress(book.id, progress).catchError((Object error) {
+        debugPrint('Saving reading progress failed: $error');
+      }),
+    );
   }
 
   Future<void> _openPendingDownload([String? modelId]) async {
@@ -355,34 +383,6 @@ class _AppShellState extends State<AppShell> {
     await _openEditor(draft: (title: '', text: clipboard?.text ?? ''));
   }
 
-  Future<void> _playHomeText(String text) async {
-    final legacyTitle = String.fromCharCodes(
-      text.trim().split('\n').first.trim().runes.take(80),
-    );
-    try {
-      await _libraryStore.load();
-      if (!mounted || widget.playback?.isSwitchingEngine == true) return;
-      final strings = AppStrings(widget.localeController.value);
-      final existing = _libraryStore.books.where((book) {
-        return book.text == text &&
-            (book.title == legacyTitle ||
-                AppStrings.documentNumber(book.title) != null);
-      }).firstOrNull;
-      final book = existing ?? await _addDocument(
-        '',
-        text,
-        automaticTitle: strings.numberedDocumentTitle,
-      );
-      if (mounted) _playDocument(book);
-    } catch (_) {
-      if (!mounted) return;
-      final s = AppStrings(widget.localeController.value);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(s.documentSaveFailed)),
-      );
-    }
-  }
-
   Future<bool> _prepareExample(LibraryBook book) async {
     final engine = welcomeExampleEngine(book.id);
     final playback = widget.playback;
@@ -413,7 +413,8 @@ class _AppShellState extends State<AppShell> {
     if (!await _prepareExample(book) || !mounted) return;
     if (playback.title != book.title ||
         playback.text != book.text ||
-        !playback.hasDocumentForPlayer) {
+        !playback.hasDocumentForPlayer ||
+        playback.playbackTitle == null && book.progress > 0) {
       playback.setDocument(
         book.title,
         book.text,
@@ -421,8 +422,10 @@ class _AppShellState extends State<AppShell> {
         documentParts: book.parts,
       );
     }
-    if (play) unawaited(playback.playDocument());
     unawaited(_openPlayer(book: book));
+    await playback.restoreProgress(book.progress);
+    if (!play || !mounted || playback.text != book.text) return;
+    await playback.resume();
   }
 
   LibraryBook? _playingBook(
@@ -829,7 +832,6 @@ class _AppShellState extends State<AppShell> {
     final s = AppStrings(widget.localeController.value);
     final locale = widget.localeController.value;
     final tabs = [
-      (Icons.home_outlined, s.tabHome),
       (Icons.local_library, s.tabLibrary),
       if (AppShell.onlineTabEnabled) (Icons.public, s.tabSearch),
       (Icons.record_voice_over_outlined, s.tabVoices),
@@ -854,27 +856,12 @@ class _AppShellState extends State<AppShell> {
             Column(
               children: [
                 Expanded(
-                  child: IndexedStack(
+                  child: Stack(
+                    children: [
+                  IndexedStack(
                     key: const Key('app-destinations'),
                     index: _index,
                     children: [
-                      HomeScene(
-                        locale: locale,
-                        onOpenVoices: _openVoices,
-                        onPlayText: playback == null ? null : _playHomeText,
-                        onContinueListening: playback == null
-                            ? null
-                            : () {
-                                if (!playback.isPlaying)
-                                  unawaited(playback.resume());
-                                _openPlayer();
-                              },
-                        onSelectEngine:
-                            widget.playback?.loadReaderEngine == null
-                            ? null
-                            : _selectReaderEngine,
-                        playback: widget.playback,
-                      ),
                       LibraryScreen(
                         locale: locale,
                         store: _libraryStore,
@@ -917,8 +904,25 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ],
                   ),
+                      if (_index == 0)
+                        PositionedDirectional(
+                          end: 16,
+                          bottom: 12,
+                          child: FloatingActionButton.extended(
+                            key: const Key('nav-add-document'),
+                            heroTag: null,
+                            tooltip: s.addDocument,
+                            backgroundColor: p.primary,
+                            foregroundColor: p.onPrimary,
+                            onPressed: _showDocumentActions,
+                            icon: const Icon(Icons.add),
+                            label: Text(s.add),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                if (playback != null && _index != 0)
+                if (playback != null)
                   ListenableBuilder(
                     listenable: playback,
                     child: miniPlayer,
@@ -942,24 +946,8 @@ class _AppShellState extends State<AppShell> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < tabs.length; i++) ...[
-                      if (i == 2)
-                        SizedBox(
-                          width: 56,
-                          child: Center(
-                            child: IconButton.filled(
-                              key: const Key('nav-add-document'),
-                              tooltip: s.addDocument,
-                              onPressed: _showDocumentActions,
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size.square(48),
-                              ),
-                              icon: const Icon(Icons.add),
-                            ),
-                          ),
-                        ),
+                    for (var i = 0; i < tabs.length; i++)
                       _Tab(
-                        flex: !AppShell.onlineTabEnabled ? 1 : (i < 2 ? 3 : 2),
                         icon: tabs[i].$1,
                         label: tabs[i].$2,
                         selected: i == _index,
@@ -969,7 +957,6 @@ class _AppShellState extends State<AppShell> {
                           setState(() => _index = i);
                         },
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -983,14 +970,12 @@ class _AppShellState extends State<AppShell> {
 
 class _Tab extends StatelessWidget {
   const _Tab({
-    required this.flex,
     required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final int flex;
   final IconData icon;
   final String label;
   final bool selected;
@@ -1001,7 +986,6 @@ class _Tab extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final foreground = selected ? colors.primary : colors.onSurfaceVariant;
     return Expanded(
-      flex: flex,
       child: Semantics(
         label: label,
         selected: selected,

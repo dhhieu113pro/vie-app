@@ -45,8 +45,7 @@ void main() {
     await tester.pumpWidget(App(libraryStore: store, preferences: preferences));
     await tester.pumpAndSettle();
     for (final label in [
-      'Read',
-      'On Device',
+      'Bookshelf',
       if (AppShell.onlineTabEnabled) 'Community',
       'Settings',
     ]) {
@@ -54,12 +53,12 @@ void main() {
       expect(tester.getSize(tab).height, greaterThanOrEqualTo(48));
       expect(Theme.of(tester.element(tab)).brightness, Brightness.dark);
     }
-    await tester.tap(find.byKey(const ValueKey('On Device')));
+    await tester.tap(find.byKey(const ValueKey('Bookshelf')));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp('Search documents')), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byKey(const ValueKey('On Device')));
+    await tester.tap(find.byKey(const ValueKey('Bookshelf')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('library-search-field')),

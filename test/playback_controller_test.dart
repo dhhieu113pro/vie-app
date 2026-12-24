@@ -557,6 +557,91 @@ void main() {
     expect(actions.shared, ['/tmp/a1.wav']);
     expect(actions.saved, ['/tmp/a1.wav']);
   });
+
+  group('reading progress', () {
+    const text = 'Một hai. Ba bốn.\n\nNăm sáu. Bảy tám.';
+    const split = 16;
+    const parts = [
+      (start: 0, end: split, number: 1, title: 'Một'),
+      (start: split + 2, end: text.length, number: 2, title: 'Hai'),
+    ];
+
+    PlaybackController controller(SynthesisClient synthesis, FakeAudioSink audio) {
+      final c = PlaybackController(
+        synthesis: synthesis,
+        audio: audio,
+        history: FakeHistoryStore(),
+        actions: FakeAudioActions(),
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('every sentence of every chapter restores to itself', () async {
+      final synthesis = FakeCachedSynthesisClient();
+      final c = controller(synthesis, FakeAudioSink());
+      for (final part in parts) {
+        for (final sentence in [0, 1]) {
+          c.setDocument('Doc', text, part: part, documentParts: parts);
+          await c.playDocument(startAt: sentence);
+          final progress = c.documentProgress!;
+          await c.stop();
+          c.setDocument('Doc', text, part: parts.first, documentParts: parts);
+          await c.restoreProgress(progress);
+          expect((c.documentPart, c.activeIndex), (part, sentence));
+        }
+      }
+    });
+
+    test('nothing is reported until audio is loaded', () {
+      final c = controller(FakeSynthesisClient(), FakeAudioSink())
+        ..setDocument('Doc', text);
+      expect(c.documentProgress, isNull);
+    });
+
+    test('the end of the last chapter counts as finished', () async {
+      final audio = FakeAudioSink();
+      final c = controller(FakeSynthesisClient(), audio)
+        ..setDocument('Doc', 'Một câu.');
+      await c.playDocument();
+      expect(c.documentProgress, 0);
+      audio.emitCompleted();
+      await pumpEventQueue();
+      expect(c.isPlaying, isFalse);
+      expect(c.documentProgress, 1);
+    });
+
+    test('a voice without saved audio does not wait for skipped text', () async {
+      final c = controller(FakeSynthesisClient(), FakeAudioSink())
+        ..setDocument('Doc', text);
+      await c.playDocument(startAt: 3);
+      final place = c.documentProgress!;
+      c.setDocument('Another', 'Khác.');
+      c.setDocument('Doc', text);
+      await c.restoreProgress(place);
+      expect(c.activeIndex, 0);
+
+      // The saved place stands until playback reaches it.
+      await c.playDocument();
+      expect(c.documentProgress, isNull);
+      await c.playDocument(startAt: 3);
+      expect(c.documentProgress, place);
+      await c.playDocument();
+      expect(c.documentProgress, 0);
+    });
+
+    test('changing the voice keeps the place', () async {
+      final c = controller(FakeSynthesisClient(), FakeAudioSink())
+        ..setDocument('Doc', text);
+      await c.playDocument(startAt: 2);
+      final place = c.documentProgress!;
+      c.setVoice(id: 'other', name: 'Khác');
+      await c.playDocument();
+      expect(c.documentProgress, isNull);
+      await c.playDocument(startAt: 2);
+      expect(c.documentProgress, place);
+    });
+  });
 }
 
 class _DelayedSecondSection extends FakeSynthesisClient {

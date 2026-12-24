@@ -35,19 +35,22 @@ void main() {
       addedAt: DateTime(2026),
     ));
     await tester.pumpWidget(_wrap(LibraryScreen(locale: const Locale('vi'), store: store)));
-    expect(find.text('Mọi danh mục'), findsOneWidget);
-    expect(find.text('Đọc dở'), findsNothing);
+    expect(find.text('Mọi danh mục'), findsNothing);
+    expect(find.text('Tất cả'), findsOneWidget);
+    expect(find.text('Đang đọc'), findsOneWidget);
     expect(find.text('Yêu thích'), findsOneWidget);
-    expect(find.text('Hoàn thành'), findsNothing);
+    expect(find.text('Đã xong'), findsOneWidget);
     expect(find.text('Ngoại tuyến'), findsNothing);
-    expect(find.text('Chung'), findsOneWidget);
-    expect(find.byType(SliverGrid), findsOneWidget);
+    expect(find.text('Chung'), findsNothing);
+    expect(find.byType(SliverGrid), findsNothing);
+    expect(find.text('Tin Tức 24/11'), findsOneWidget);
+    expect(find.text('Unknown author'), findsOneWidget);
     expect(find.text('Văn hóa Việt Nam'), findsOneWidget);
     expect(find.text('Chess Game-v4'), findsOneWidget);
     await tester.tap(find.byKey(const Key('library-layout')));
     await tester.pumpAndSettle();
-    expect(find.text('Tin Tức 24/11'), findsOneWidget);
-    expect(find.text('Unknown author'), findsOneWidget);
+    expect(find.byType(SliverGrid), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('library fits a 320px screen without overflow', (tester) async {

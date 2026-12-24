@@ -50,6 +50,36 @@ void main() {
     expect(next.title, 'Document 6');
   });
 
+  test('reading progress survives a restart without rewriting books', () async {
+    final storage = FakeLibraryStorage();
+    final store = LibraryStore(storage);
+    await store.add(book('first'));
+    await store.add(book('second'));
+    final writes = storage.writes;
+    await store.setProgress('first', 0.25);
+    await store.setProgress('second', 0.5);
+    await store.setProgress('missing', 0.5);
+    expect(storage.writes, writes);
+    expect(store.continueReading?.id, 'second');
+
+    final reopened = LibraryStore(storage);
+    await reopened.load();
+    expect(reopened.books.map((entry) => entry.progress), [0.25, 0.5]);
+    expect(reopened.continueReading?.id, 'second');
+    await reopened.setProgress('second', 1);
+    expect(reopened.continueReading?.id, 'first');
+    expect(reopened.filter(3).single.id, 'second');
+  });
+
+  test('a damaged progress file does not hide the library', () async {
+    final storage = FakeLibraryStorage()
+      ..value = jsonEncode([book('kept').toJson()])
+      ..progress = '{broken';
+    final store = LibraryStore(storage);
+    await store.load();
+    expect(store.books.single.id, 'kept');
+  });
+
   test(
     'first import waits for stored books before writing the library',
     () async {

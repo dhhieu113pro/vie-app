@@ -16,6 +16,7 @@ class LibraryBook {
     this.category = '',
     this.favorite = false,
     this.progress = 0,
+    this.readAt,
     this.parts = const [],
   }) : updatedAt = updatedAt ?? addedAt;
 
@@ -30,7 +31,9 @@ class LibraryBook {
   final String category;
   final DateTime updatedAt;
   final bool favorite;
+  /// How far the reader got, from 0 to 1.
   final double progress;
+  final DateTime? readAt;
   final List<DocumentPart> parts;
 
   LibraryBook copyWith({
@@ -40,6 +43,8 @@ class LibraryBook {
     String? category,
     DateTime? updatedAt,
     bool? favorite,
+    double? progress,
+    DateTime? readAt,
   }) => LibraryBook(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -51,7 +56,8 @@ class LibraryBook {
     addedAt: addedAt,
     updatedAt: updatedAt ?? this.updatedAt,
     favorite: favorite ?? this.favorite,
-    progress: progress,
+    progress: progress ?? this.progress,
+    readAt: readAt ?? this.readAt,
     parts: text == null || text == this.text ? parts : const [],
   );
 
@@ -67,6 +73,7 @@ class LibraryBook {
     'updatedAt': updatedAt.toIso8601String(),
     'favorite': favorite,
     'progress': progress,
+    if (readAt != null) 'readAt': readAt!.toIso8601String(),
     if (parts.isNotEmpty)
       'parts': [
         for (final part in parts)
@@ -95,6 +102,7 @@ class LibraryBook {
         DateTime.tryParse(json['lastUsedAt'] as String? ?? ''),
     favorite: json['favorite'] as bool? ?? false,
     progress: (json['progress'] as num?)?.toDouble() ?? 0,
+    readAt: DateTime.tryParse(json['readAt'] as String? ?? ''),
     parts: _readParts(json['parts'], (json['text'] as String?)?.length ?? 0),
   );
 

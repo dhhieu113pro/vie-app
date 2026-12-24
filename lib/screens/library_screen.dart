@@ -5,13 +5,11 @@ import 'package:vie_app/data/library.dart';
 import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
-import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/document_updated_at.dart';
-import 'package:vie_app/widgets/document_favorite_button.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
 import 'package:vie_app/widgets/night_reading.dart';
 
-/// Stitch audiobook library backed by the user's persisted documents.
+/// The bookshelf: the app's first screen, backed by the user's documents.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
@@ -33,11 +31,17 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
+  static const _all = 0;
+  static const _reading = 1;
+  static const _favorites = 2;
+  static const _completed = 3;
+
   String? _category;
-  bool _favoritesOnly = false;
+  // An index of [LibraryStore.filter].
+  int _status = _all;
   String _query = '';
   Timer? _searchDebounce;
-  bool _grid = true;
+  bool _grid = false;
   final TextEditingController _search = TextEditingController();
   String _message = '';
 
@@ -80,7 +84,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: Row(
         spacing: 8,
         children: [
-          PopupMenuButton<({String? category})>(
+          for (final (status, name, label) in [
+            (_all, 'all', strings.filterAll),
+            (_reading, 'reading', strings.filterReading),
+            (_favorites, 'favorites', strings.filterFavorites),
+            (_completed, 'completed', strings.filterCompleted),
+          ])
+            ChoiceChip(
+              key: Key('library-$name-filter'),
+              showCheckmark: false,
+              label: Text(label),
+              selected: _status == status,
+              onSelected: (_) => setState(() => _status = status),
+            ),
+          if (options.length > 1 || _category != null)
+            PopupMenuButton<({String? category})>(
             key: const Key('library-category-filter'),
             tooltip: strings.libraryFilterByCategory,
             initialValue: (category: _category),
@@ -112,21 +130,62 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
-          FilterChip(
-            key: const Key('library-favorites-filter'),
-            showCheckmark: false,
-            avatar: Icon(
-              _favoritesOnly ? Icons.favorite : Icons.favorite_border,
-              size: 18,
-            ),
-            label: Text(strings.filterFavorites),
-            selected: _favoritesOnly,
-            onSelected: (value) => setState(() => _favoritesOnly = value),
-          ),
         ],
       ),
     );
   }
+
+  /// One tap back into the last book. While something plays, the mini-player
+  /// already does this.
+  Widget _continueCard(AppStrings s) {
+    final play = widget.onPlayDocument;
+    final playback = widget.playback;
+    if (play == null || playback == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: playback,
+      builder: (context, _) {
+        final book = widget.store.continueReading;
+        if (book == null || playback.playbackTitle != null) {
+          return const SizedBox.shrink();
+        }
+        final colors = Theme.of(context).colorScheme;
+        final part = _partAt(book);
+        return Card(
+          key: const Key('library-continue'),
+          color: colors.primary,
+          margin: const EdgeInsets.only(top: 12),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            textColor: colors.onPrimary,
+            iconColor: colors.onPrimary,
+            title: Text(s.continueListening),
+            subtitle: Text(
+              [
+                if (book.title.isEmpty) s.untitledDocument else book.title,
+                if (part.isNotEmpty) part,
+                _percent(book.progress),
+              ].join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.play_circle_fill, size: 40),
+            onTap: playback.isSwitchingEngine ? null : () => play(book),
+          ),
+        );
+      },
+    );
+  }
+
+  static String _partAt(LibraryBook book) {
+    if (book.parts.length < 2) return '';
+    final at = book.progress * book.text.length + 0.5;
+    return book.parts
+        .lastWhere((part) => part.start <= at, orElse: () => book.parts.first)
+        .title;
+  }
+
+  static String _percent(double progress) =>
+      '${(progress.clamp(0, 1) * 100).round()}%';
 
   @override
   Widget build(BuildContext context) {
@@ -134,13 +193,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) {
-        final hasFilters = _category != null || _favoritesOnly;
+        final hasFilters = _category != null || _status != _all;
         final groups = <String, List<LibraryBook>>{};
-        final candidates = widget.store.books.where(
-          (book) =>
-              (_category == null || _category == book.category) &&
-              (!_favoritesOnly || book.favorite),
-        );
+        final candidates = widget.store
+            .filter(_status)
+            .where((book) => _category == null || _category == book.category);
         for (final book in widget.store.search(
           _query,
           candidates: candidates,
@@ -186,8 +243,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         onChanged: _scheduleSearch,
                         onSubmitted: _applySearch,
                         decoration: InputDecoration(
-                          labelText: s.librarySearchLabel,
-                          hintText: s.librarySearchHint,
+                          hintText: s.librarySearchLabel,
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: ValueListenableBuilder<TextEditingValue>(
                             valueListenable: _search,
@@ -204,9 +260,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   ),
                           ),
                           isDense: true,
+                          filled: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
+                    if (!hasFilters && _query.isEmpty) _continueCard(s),
+                    const SizedBox(height: 4),
                     _filters(s),
                     if (_message.isNotEmpty)
                       Text(
@@ -232,8 +295,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         Text(
                           _query.isNotEmpty || _category != null
                               ? s.noMatchingDocuments
-                              : _favoritesOnly
+                              : _status == _favorites
                               ? s.libraryNoFavorites
+                              : _status != _all
+                              ? s.noMatchingDocuments
                               : s.libraryEmpty,
                           key: const Key('library-empty'),
                           textAlign: TextAlign.center,
@@ -243,7 +308,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             key: const Key('library-clear-filters'),
                             onPressed: () => setState(() {
                               _category = null;
-                              _favoritesOnly = false;
+                              _status = _all;
                             }),
                             child: Text(s.libraryClearFilters),
                           ),
@@ -253,21 +318,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             for (final category in categories) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                  child: Text(
-                    _categoryLabel(s, category),
-                    style: Theme.of(context).textTheme.titleMedium,
+              if (categories.length > 1)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                    child: Text(
+                      _categoryLabel(s, category),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
                 ),
-              ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: _group(context, groups[category]!, s),
               ),
             ],
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            // Keeps the last row clear of the add button.
+            const SliverToBoxAdapter(child: SizedBox(height: 88)),
           ],
         );
       },
@@ -276,13 +343,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Widget _group(BuildContext context, List<LibraryBook> books, AppStrings s) {
     final children = SliverChildBuilderDelegate((context, index) {
-      final book = books[index];
       final playback = widget.playback;
-      if (playback == null) return _document(context, book, s);
+      if (playback == null) return _document(context, books[index], s);
       return ListenableBuilder(
-        key: ValueKey(book.id),
+        key: ValueKey(books[index].id),
         listenable: playback,
-        builder: (context, _) => _document(context, book, s),
+        builder: (context, _) => _document(context, books[index], s),
       );
     }, childCount: books.length);
     return _grid
@@ -290,175 +356,194 @@ class _LibraryScreenState extends State<LibraryScreen> {
             delegate: children,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 250,
-              mainAxisExtent: 144 + MediaQuery.textScalerOf(context).scale(72),
+              mainAxisExtent: 108 + MediaQuery.textScalerOf(context).scale(64),
               crossAxisSpacing: 8,
             ),
           )
         : SliverList(delegate: children);
   }
 
-  Widget _document(BuildContext context, LibraryBook book, AppStrings s) {
-    final playback = widget.playback;
-    final play = widget.onPlayDocument;
-    final open = widget.onOpenDocument;
-    final title = book.title.isEmpty ? s.untitledDocument : book.title;
+  Widget _cover(BuildContext context, LibraryBook book) {
     final (icon, format) = switch (book.format.toLowerCase()) {
       'pdf' => (Icons.picture_as_pdf_outlined, 'PDF'),
       'txt' => (Icons.text_snippet_outlined, 'TXT'),
       'epub' => (Icons.menu_book_outlined, 'EPUB'),
-      _ => (Icons.description_outlined, null),
+      _ => (Icons.description_outlined, ''),
     };
-    final glyph = Icon(icon, size: _grid ? 20 : 24);
-    final formatIcon = format == null
-        ? glyph
-        : Tooltip(message: format, child: glyph);
-    Future<void> toggleFavorite() async {
-      try {
-        await widget.store.toggleFavorite(book.id);
-      } catch (_) {
-        if (mounted) setState(() => _message = s.documentSaveFailed);
-      }
-    }
-    final favorite = DocumentFavoriteButton(
-      key: Key('library-heart-${book.id}'),
-      favorite: book.favorite,
-      strings: s,
-      onPressed: toggleFavorite,
+    final colors = Theme.of(context).colorScheme;
+    final cover = Container(
+      width: 44,
+      height: 56,
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icon, color: colors.onSecondaryContainer),
     );
-    final position = playback?.position;
-    final duration = playback?.duration;
-    final progress =
-        playback?.title == book.title &&
-            playback?.text == book.text &&
-            position != null &&
-            duration != null &&
-            duration > Duration.zero
-        ? position.inMicroseconds / duration.inMicroseconds
-        : book.progress;
-    final metadata = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return format.isEmpty ? cover : Tooltip(message: format, child: cover);
+  }
+
+  Widget _readingState(BuildContext context, LibraryBook book, AppStrings s) {
+    if (book.progress <= 0) {
+      return DocumentUpdatedAt(date: book.updatedAt, strings: s);
+    }
+    final theme = Theme.of(context);
+    final done = book.progress >= 1;
+    return Row(
       children: [
-        Row(
-          children: [
-            Flexible(child: DocumentUpdatedAt(date: book.updatedAt, strings: s)),
-            if (progress > 0) ...[
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  '${(progress.clamp(0, 1) * 100).round()}%',
-                  maxLines: 1,
-                ),
-              ),
-            ],
-          ],
+        if (done)
+          Icon(Icons.check_circle, size: 16, color: theme.colorScheme.primary)
+        else
+          Expanded(
+            child: LinearProgressIndicator(
+              value: book.progress,
+              semanticsLabel: s.filterReading,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        const SizedBox(width: 8),
+        Text(
+          done ? s.filterCompleted : _percent(book.progress),
+          style: theme.textTheme.bodySmall,
         ),
-        const SizedBox(height: 2),
-        DocumentAudioStatus(document: book, playback: playback, strings: s),
       ],
     );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
+  }
+
+  Widget _document(BuildContext context, LibraryBook book, AppStrings s) {
+    final playback = widget.playback;
+    final play = widget.onPlayDocument;
+    final open = widget.onOpenDocument;
+    final theme = Theme.of(context);
+    final title = Row(
       children: [
-        if (!_grid) favorite,
-        if (play != null)
-          IconButton(
+        Flexible(
+          child: Text(
+            book.title.isEmpty ? s.untitledDocument : book.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        if (book.favorite) ...[
+          const SizedBox(width: 6),
+          Icon(
+            Icons.favorite,
+            key: Key('library-heart-${book.id}'),
+            size: 14,
+            color: theme.colorScheme.primary,
+            semanticLabel: s.filterFavorites,
+          ),
+        ],
+      ],
+    );
+    final playButton = play == null
+        ? null
+        : IconButton(
             key: Key('library-play-${book.id}'),
             tooltip: s.playDocument,
+            color: theme.colorScheme.primary,
+            iconSize: 32,
             onPressed:
                 playback?.isSwitchingEngine == true || book.text.trim().isEmpty
                 ? null
                 : () => play(book),
             icon: const Icon(Icons.play_circle_outline),
-          ),
-        PopupMenuButton<bool>(
-          key: Key('library-actions-${book.id}'),
-          onSelected: (favorite) async {
-            if (favorite) {
-              await toggleFavorite();
-              return;
-            }
-            try {
-              await widget.store.remove(book.id);
-            } catch (_) {
-              if (mounted) setState(() => _message = s.documentSaveFailed);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              key: Key('library-favorite-${book.id}'),
-              value: true,
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(book.favorite ? Icons.favorite : Icons.favorite_border),
-                title: Text(s.filterFavorites),
-              ),
-            ),
-            PopupMenuItem(
-              key: Key('library-delete-${book.id}'),
-              value: false,
-              child: Text(s.libraryDelete),
-            ),
-          ],
+          );
+    final menu = PopupMenuButton<bool>(
+      key: Key('library-actions-${book.id}'),
+      onSelected: (favorite) => _run(
+        s,
+        () => favorite
+            ? widget.store.toggleFavorite(book.id)
+            : widget.store.remove(book.id),
+      ),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: Key('library-favorite-${book.id}'),
+          value: true,
+          child: Text(book.favorite ? s.removeFavorite : s.addFavorite),
+        ),
+        PopupMenuItem(
+          key: Key('library-delete-${book.id}'),
+          value: false,
+          child: Text(s.libraryDelete),
         ),
       ],
     );
-    final key = Key('library-card-${book.id}');
-    if (!_grid) {
-      return Column(
-        key: key,
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.only(left: 4),
-            leading: formatIcon,
-            title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-            onTap: open == null ? null : () => open(book),
-            subtitle: Column(
+    final Widget content;
+    if (_grid) {
+      content = Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (book.author.isNotEmpty)
-                  Text(
-                    book.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                metadata,
-              ],
+              children: [_cover(context, book), const Spacer(), ?playButton, menu],
             ),
-            trailing: actions,
-          ),
-          const Divider(height: 1, indent: 44),
-        ],
+            const SizedBox(height: 8),
+            title,
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _readingState(context, book, s),
+            ),
+          ],
+        ),
+      );
+    } else {
+      content = Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 0, 10),
+        child: Row(
+          children: [
+            _cover(context, book),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  title,
+                  if (book.author.isNotEmpty)
+                    Text(
+                      book.author,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: 4),
+                  _readingState(context, book, s),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            ?playButton,
+            menu,
+          ],
+        ),
       );
     }
     return Card(
-      key: key,
+      key: Key('library-card-${book.id}'),
       margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: open == null ? null : () => open(book),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [formatIcon, favorite],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              metadata,
-              const Spacer(),
-              Align(alignment: Alignment.centerRight, child: actions),
-            ],
-          ),
-        ),
+        child: content,
       ),
     );
+  }
+
+  Future<void> _run(AppStrings s, Future<void> Function() change) async {
+    try {
+      await change();
+    } catch (_) {
+      if (mounted) setState(() => _message = s.documentSaveFailed);
+    }
   }
 }
