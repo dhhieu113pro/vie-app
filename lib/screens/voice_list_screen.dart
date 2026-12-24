@@ -24,6 +24,7 @@ class VoiceListScreen extends StatefulWidget {
     this.onSelectVoice,
     this.loadPreview,
     this.beforePreview,
+    this.panelHeader,
   });
 
   final Locale locale;
@@ -37,6 +38,10 @@ class VoiceListScreen extends StatefulWidget {
   final Future<String> Function(VoiceOption)? loadPreview;
   final Future<void> Function()? beforePreview;
 
+  /// Makes this the reader's quick panel: this header, then the voices, without
+  /// the tabs and engine choice.
+  final Widget? panelHeader;
+
   @override
   State<VoiceListScreen> createState() => _VoiceListScreenState();
 }
@@ -47,7 +52,9 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
   late Future<List<VoiceOption>> _catalog =
       widget.loadVoices?.call() ?? Future.value(const []);
   final _search = TextEditingController();
-  _VoiceView _view = _VoiceView.browse;
+  late _VoiceView _view = widget.panelHeader == null
+      ? _VoiceView.browse
+      : _VoiceView.filters;
   VoiceGender? _gender;
   String? _previewVoiceId;
   Object? _previewRequest;
@@ -113,6 +120,18 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.locale);
+    if (widget.panelHeader case final header?) {
+      return Scaffold(
+        body: SafeArea(
+          top: false,
+          // The header scrolls away, so large text still leaves room for voices.
+          child: NestedScrollView(
+            headerSliverBuilder: (_, _) => [SliverToBoxAdapter(child: header)],
+            body: _voices(strings),
+          ),
+        ),
+      );
+    }
     return DefaultTabController(
       length: _VoiceView.values.length,
       child: Scaffold(
@@ -151,17 +170,17 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
             children: [
               if (widget.engine != null || widget.onSelectEngine != null)
                 _enginePicker(strings),
-              Expanded(
-                child: widget.isSwitchingEngine
-                    ? const Center(child: CircularProgressIndicator())
-                    : _voiceCatalog(strings),
-              ),
+              Expanded(child: _voices(strings)),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _voices(AppStrings strings) => widget.isSwitchingEngine
+      ? const Center(child: CircularProgressIndicator())
+      : _voiceCatalog(strings);
 
   Widget _enginePicker(AppStrings strings) {
     final engine = widget.engine;
@@ -248,18 +267,27 @@ class _VoiceListScreenState extends State<VoiceListScreen> {
         final text = '${voice.name} ${voice.id} ${voice.description}';
         return _searchKey(text).contains(query);
       }).toList();
+      final panel = widget.panelHeader != null;
+      if (panel) {
+        // The current voice comes first, so it is in view when the panel opens.
+        final current = visible.indexWhere(
+          (voice) => voice.id == widget.selectedVoiceId,
+        );
+        if (current > 0) visible.insert(0, visible.removeAt(current));
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_view == _VoiceView.search) _searchField(strings),
           if (_view == _VoiceView.filters) _genderFilters(strings, catalog),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              strings.installedVoices(catalog.length),
-              style: Theme.of(context).textTheme.bodySmall,
+          if (!panel)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                strings.installedVoices(catalog.length),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          ),
           Expanded(
             child: visible.isEmpty
                 ? Center(child: Text(strings.noMatchingVoices))

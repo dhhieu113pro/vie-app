@@ -121,6 +121,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey(1.25)));
     await tester.pumpAndSettle();
     expect(playback.speed, 1.25);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     expect(library.books.single.text, editedText);
     expect(find.byType(PlayerScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('player-minimize')));

@@ -269,6 +269,12 @@ class AppStrings {
   String get untitledDocument => _t('untitledDocument');
   String get continueListening => _t('continueListening');
   String get importFile => _t('importFile');
+  String get importFileHint => _t('importFileHint');
+  String get pasteTextHint => _t('pasteTextHint');
+  String get writeText => _t('writeText');
+  String get writeTextHint => _t('writeTextHint');
+  String get nothingToPaste => _t('nothingToPaste');
+  String get moreVoices => _t('moreVoices');
   String get pasteText => _t('pasteText');
   String get saveAndPlay => _t('saveAndPlay');
   String get discardChanges => _t('discardChanges');
@@ -589,7 +595,13 @@ const Map<String, String> _enStrings = {
   'copyDocument': 'Copy document text',
   'untitledDocument': 'Untitled document',
   'continueListening': 'Continue listening',
-  'importFile': 'Import file',
+  'importFile': 'Open a file',
+  'importFileHint': 'PDF, EPUB or TXT from your phone',
+  'pasteTextHint': 'Text you copied from another app',
+  'writeText': 'Write your own',
+  'writeTextHint': 'Start with an empty page',
+  'nothingToPaste': 'Copy some text first, then paste it here',
+  'moreVoices': 'Other engines',
   'pasteText': 'Paste text',
   'saveAndPlay': 'Save and play',
   'discardChanges': 'Discard unsaved changes?',
@@ -904,7 +916,13 @@ const Map<String, String> _viStrings = {
   'copyDocument': 'Sao chép văn bản',
   'untitledDocument': 'Tài liệu không có tiêu đề',
   'continueListening': 'Nghe tiếp',
-  'importFile': 'Nhập tệp',
+  'importFile': 'Mở tệp',
+  'importFileHint': 'PDF, EPUB hoặc TXT trong máy',
+  'pasteTextHint': 'Đoạn chữ bạn đã sao chép',
+  'writeText': 'Tự viết',
+  'writeTextHint': 'Bắt đầu với trang trống',
+  'nothingToPaste': 'Hãy sao chép văn bản trước rồi dán vào đây',
+  'moreVoices': 'Bộ đọc khác',
   'pasteText': 'Dán văn bản',
   'saveAndPlay': 'Lưu và phát',
   'discardChanges': 'Bỏ các thay đổi chưa lưu?',
