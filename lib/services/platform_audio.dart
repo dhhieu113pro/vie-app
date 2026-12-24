@@ -18,6 +18,8 @@ class JustAudioSink implements AudioSink {
   final AudioPlayer? _injected;
   AudioPlayer? _player;
   int _transportRevision = 0;
+  Directory? _clips;
+  int _clipCount = 0;
   AudioPlayer get player => _player ??= _injected ?? AudioPlayer();
 
   @override
@@ -40,14 +42,16 @@ class JustAudioSink implements AudioSink {
     PlaylistSection section,
     int index,
   ) async => [
-    AudioSource.uri(
-      Uri.file(section.path),
-      tag: (index: index, offset: Duration.zero),
-    ),
+    if (section.offset == Duration.zero ||
+        section.speechDuration > Duration.zero)
+      AudioSource.uri(
+        Uri.file(section.path),
+        tag: (index: index, offset: section.offset),
+      ),
     if (section.pauseAfter > Duration.zero)
       await _pauseTrack(section.pauseAfter, (
         index: index,
-        offset: section.speechDuration,
+        offset: section.offset + section.speechDuration,
       )),
   ];
 
@@ -87,10 +91,12 @@ class JustAudioSink implements AudioSink {
     bool startPlaying = true,
   }) async {
     final revision = ++_transportRevision;
-    final tracks = [
-      for (final (index, section) in sections.indexed)
-        ...await _tracks(section, index),
-    ];
+    final tracks = <IndexedAudioSource>[];
+    var index = -1;
+    for (final section in sections) {
+      if (section.offset == Duration.zero) index++;
+      tracks.addAll(await _tracks(section, index));
+    }
     if (revision != _transportRevision) return;
     await player.setAudioSources(
       tracks,
@@ -107,8 +113,42 @@ class JustAudioSink implements AudioSink {
   Future<void> appendToPlaylist(PlaylistSection section) async {
     final revision = _transportRevision;
     final last = player.sequence.last.tag as _SectionPosition;
-    final tracks = await _tracks(section, last.index + 1);
+    final tracks = await _tracks(
+      section,
+      section.offset == Duration.zero ? last.index + 1 : last.index,
+    );
     if (revision == _transportRevision) await player.addAudioSources(tracks);
+  }
+
+  @override
+  Future<String> saveClip(Uint8List pcm) async {
+    final directory = _clips ??= await _createClips();
+    final wave = Uint8List(44 + pcm.length)
+      ..setAll(0, pcm16MonoWaveHeader(pcm.length, 48000))
+      ..setAll(44, pcm);
+    final file = File('${directory.path}/${_clipCount++}.wav');
+    return (await file.writeAsBytes(wave)).path;
+  }
+
+  Future<Directory> _createClips() async {
+    final temporary = await getTemporaryDirectory();
+    if (_clipCount == 0) {
+      // Clips left behind when the app was closed while reading.
+      await for (final entry in temporary.list()) {
+        if (entry is Directory && entry.path.contains('/vie-live-')) {
+          await _deleteClips(entry);
+        }
+      }
+    }
+    return temporary.createTemp('vie-live-');
+  }
+
+  Future<void> _deleteClips(Directory directory) async {
+    try {
+      await directory.delete(recursive: true);
+    } on FileSystemException {
+      // The system can reclaim temporary clips first.
+    }
   }
 
   @override
@@ -141,9 +181,12 @@ class JustAudioSink implements AudioSink {
   Future<void> resume() async => unawaited(player.play());
 
   @override
-  Future<void> stop() {
+  Future<void> stop() async {
     _transportRevision++;
-    return player.stop();
+    final clips = _clips;
+    _clips = null;
+    await player.stop();
+    if (clips != null) await _deleteClips(clips);
   }
 
   @override

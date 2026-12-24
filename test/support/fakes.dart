@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/voice_clone.dart';
@@ -81,6 +82,11 @@ class FakeAudioSink implements AudioSink {
     playlistSections.last.add(section);
     playlists.last.add(section.path);
   }
+
+  int _clips = 0;
+
+  @override
+  Future<String> saveClip(Uint8List pcm) async => 'clip-${_clips++}';
 
   @override
   Stream<int> get playlistIndex => _indices.stream;

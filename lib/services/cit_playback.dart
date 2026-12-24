@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -192,13 +193,16 @@ class LocalSynthesisClient
     );
     NativeTurboStream? stream;
     var cancelled = false;
+    // Broadcast, so audio nobody plays live is dropped instead of queued.
+    final live = StreamController<Uint8List>.broadcast();
     return (
+      live: live.stream,
       audio: _trackAudioWrite(
         _writeNativeStream(body, () {
           if (cancelled)
             throw const PlaybackException('Turbo stream cancelled');
           return stream = native.streamTurbo(text, voiceId);
-        }),
+        }, live.add).whenComplete(() => unawaited(live.close())),
       ),
       cancel: () {
         cancelled = true;
@@ -210,6 +214,7 @@ class LocalSynthesisClient
   Future<AudioAsset> _writeNativeStream(
     Map<String, dynamic> body,
     NativeTurboStream Function() start,
+    void Function(Uint8List pcm) onPcm,
   ) async {
     NativeTurboStream? stream;
     final directory = cacheDir ?? audioDir;
@@ -238,6 +243,7 @@ class LocalSynthesisClient
           if (bytes > 0xffffffff - 36) {
             throw const PlaybackException('Turbo audio exceeds the WAV limit');
           }
+          onPcm(pcm);
           await writer.writeFrom(pcm);
         }
         if (bytes == 0)

@@ -242,6 +242,7 @@ void main() {
       'Xin chào.',
       voiceId: 'ngoc_huyen',
     );
+    final live = stream.live.toList();
     await native.streaming.future;
     native.chunks.add(Uint8List.fromList([1, 0]));
     native.chunks.add(Uint8List.fromList([2, 0, 3, 0]));
@@ -252,6 +253,10 @@ void main() {
     expect(ByteData.sublistView(bytes).getUint32(24, Endian.little), 48000);
     expect(ByteData.sublistView(bytes).getUint32(40, Endian.little), 6);
     expect(bytes.sublist(44), [1, 0, 2, 0, 3, 0]);
+    expect(await live, [
+      [1, 0],
+      [2, 0, 3, 0],
+    ]);
     expect(asset.duration, 3 / 48000);
     expect(native.calls, isEmpty);
   });

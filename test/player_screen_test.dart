@@ -29,7 +29,11 @@ class _PendingTurboAudio extends FakeSynthesisClient
     String text, {
     String? voiceId,
     String? voiceName,
-  }) => (audio: pending.future, cancel: () {});
+  }) => (
+    live: const Stream.empty(),
+    audio: pending.future,
+    cancel: () {},
+  );
 }
 
 void main() {
