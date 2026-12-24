@@ -406,35 +406,24 @@ void main() {
     expect(audio.resumeCalls, 1);
   });
 
-  test('Turbo starts after four sections by default', () async {
+  test('Turbo starts after the first section by default', () async {
     final audio = FakeAudioSink();
-    final synthesis = _GatedSections(['Hai.', 'Ba.', 'Bốn.', 'Năm.']);
+    final synthesis = _GatedSections(['Hai.']);
     final c = PlaybackController(
       synthesis: synthesis,
       audio: audio,
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
       turboVoices: true,
-    )..setDocument('Doc', 'Một. Hai. Ba. Bốn. Năm.');
+    )..setDocument('Doc', 'Một. Hai.');
     addTearDown(c.dispose);
 
     final preparation = c.playDocument();
     await synthesis.started('Hai.');
-    synthesis.release('Hai.');
-    await synthesis.started('Ba.');
-    synthesis.release('Ba.');
-    await synthesis.started('Bốn.');
-    expect(c.duration, const Duration(seconds: 36));
-    expect(c.isBuffering, isTrue);
-    expect(audio.resumeCalls, 0);
-
-    synthesis.release('Bốn.');
-    await synthesis.started('Năm.');
-    expect(c.duration, const Duration(seconds: 48));
     expect(c.isBuffering, isFalse);
-    expect(audio.resumeCalls, 1);
+    expect(audio.played, isNotEmpty);
 
-    synthesis.release('Năm.');
+    synthesis.release('Hai.');
     await preparation;
   });
 

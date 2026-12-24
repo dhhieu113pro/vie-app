@@ -249,7 +249,7 @@ void main() {
     );
   });
 
-  testWidgets('buffer setting defaults to four and persists changes', (
+  testWidgets('buffer setting defaults to one and persists changes', (
     tester,
   ) async {
     final root = Directory.systemTemp.createTempSync('vieneu-buffer-');
@@ -273,7 +273,7 @@ void main() {
     final dropdown = find.byKey(const Key('settings-playback-buffer'));
     await tester.ensureVisible(dropdown);
     await tester.pumpAndSettle();
-    expect(tester.widget<DropdownButton<int>>(dropdown).value, 4);
+    expect(tester.widget<DropdownButton<int>>(dropdown).value, 1);
     await tester.tap(dropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('6').last);
