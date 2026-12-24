@@ -7,7 +7,7 @@ class PlaybackBuffer extends ValueNotifier<int> {
     : _file = file,
       super(_read(file, sections));
 
-  static const defaultSections = 4;
+  static const defaultSections = 1;
   static const options = [1, 2, 3, 4, 6, 8];
 
   final File? _file;

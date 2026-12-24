@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:vie_app/app_brand.dart';
@@ -118,14 +119,28 @@ abstract interface class TurboStreamingSynthesisClient
   });
 }
 
-typedef TurboAudioStream = ({Future<AudioAsset> audio, void Function() cancel});
+/// [live] carries the section's 48 kHz PCM16 as it is generated. Listen before
+/// awaiting anything; it is empty when the section was already cached.
+typedef TurboAudioStream = ({
+  Stream<Uint8List> live,
+  Future<AudioAsset> audio,
+  void Function() cancel,
+});
 
 class PlaylistSection {
-  const PlaylistSection(this.path, this.speechDuration, this.pauseAfter);
+  const PlaylistSection(
+    this.path,
+    this.speechDuration,
+    this.pauseAfter, {
+    this.offset = Duration.zero,
+  });
 
   final String path;
   final Duration speechDuration;
   final Duration pauseAfter;
+
+  /// Above zero, this clip continues the previous section from this point.
+  final Duration offset;
 }
 
 abstract class AudioSink {
@@ -137,6 +152,9 @@ abstract class AudioSink {
     bool startPlaying = true,
   });
   Future<void> appendToPlaylist(PlaylistSection section);
+
+  /// Saves 48 kHz PCM16 as a clip that lasts until [stop].
+  Future<String> saveClip(Uint8List pcm);
   Stream<int> get playlistIndex;
   Stream<void> get completed;
   Future<void> seekInPlaylist(int index, Duration to);
@@ -253,6 +271,10 @@ class PlaybackController extends ChangeNotifier {
         }
         return;
       }
+      if (_activeIndex == _liveIndex) {
+        _waitForLiveAudio();
+        return;
+      }
       final next = _activeIndex + 1;
       final end = next < _sectionStarts.length ? _sectionStarts[next] : _duration;
       _position = end - _sectionStarts[_activeIndex];
@@ -298,6 +320,18 @@ class PlaybackController extends ChangeNotifier {
   Future<void>? _bufferPause;
   Duration _requestedStartOffset = Duration.zero;
   void Function()? _cancelTurboTransport;
+
+  static const _liveBytesPerSecond = 48000 * 2;
+  static const _liveClipBytes = _liveBytesPerSecond * 9 ~/ 10;
+  // shortcut: a fixed refill, size it from generation speed if slow phones stutter.
+  static const _liveRefill = Duration(seconds: 2);
+
+  /// The section playing from clips while the rest of it is generated.
+  int? _liveIndex;
+  /// Where each of its clips ends, within the section.
+  List<Duration> _liveClipEnds = const [];
+  /// After running dry, playback resumes once [_duration] reaches this.
+  Duration _liveResumeAt = Duration.zero;
   bool _isPreparing = false;
   bool _isClearingAudio = false;
   int _audioCacheRevision = 0;
@@ -408,6 +442,7 @@ class PlaybackController extends ChangeNotifier {
     if (!isBuffering) return null;
     final index = _requestedStartIndex!;
     final target = _bufferTarget(index);
+    if (index == _liveIndex) return (ready: 0, target: target);
     final ready = math.max(0, math.min(_sectionStarts.length - index, target));
     return (ready: ready, target: target);
   }
@@ -898,6 +933,7 @@ class PlaybackController extends ChangeNotifier {
     _requestedStartOffset = Duration.zero;
     _cancelTurboTransport?.call();
     _cancelTurboTransport = null;
+    _liveIndex = null;
     _isPreparing = false;
     _isPlaying = false;
     if (hadPlayback) await audio.stop();
@@ -940,7 +976,9 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Stream<int> _prepareSections(int request) async* {
+  /// Yields each section once it is ready. Sections the listener is waiting for
+  /// also yield clips of [pcm] first, unless the buffer asks for whole sections.
+  Stream<({int index, Uint8List? pcm})> _prepareSections(int request) async* {
     final client = synthesis;
     for (var index = 0; index < _documentSectionCount; index++) {
       if (request != _playRequest || _isSwitchingEngine) return;
@@ -951,7 +989,7 @@ class PlaybackController extends ChangeNotifier {
           section.state == 'ready') {
         await _generateSection(index, select: false);
         if (request != _playRequest || sections[index].state != 'ready') return;
-        yield index;
+        yield (index: index, pcm: null);
         continue;
       }
 
@@ -964,11 +1002,28 @@ class PlaybackController extends ChangeNotifier {
         voiceName: voiceName.isEmpty ? null : voiceName,
       );
       _cancelTurboTransport = stream.cancel;
+      // A failure can arrive while clips are still queued; it is awaited below.
+      stream.audio.ignore();
       try {
+        final ahead = index - (_requestedStartIndex ?? _activeIndex);
+        if (_bufferSize == 1 && (ahead == 0 || ahead == 1)) {
+          final pending = BytesBuilder(copy: false);
+          var started = false;
+          await for (final pcm in stream.live) {
+            // Hold a clip until more audio follows, so the last is never empty.
+            if (pending.length >= _liveClipBytes) {
+              started = true;
+              yield (index: index, pcm: pending.takeBytes());
+              if (request != _playRequest || _isSwitchingEngine) return;
+            }
+            pending.add(pcm);
+          }
+          if (started) yield (index: index, pcm: pending.takeBytes());
+        }
         final asset = await stream.audio;
         if (request != _playRequest || _isSwitchingEngine) return;
         sections[index] = _readySection(generating, asset);
-        yield index;
+        yield (index: index, pcm: null);
       } catch (_) {
         if (request == _playRequest && !_isSwitchingEngine) {
           sections[index] = generating.copyWith(state: 'error');
@@ -989,6 +1044,8 @@ class PlaybackController extends ChangeNotifier {
     final request = ++_playRequest;
     final hadPlayback = _standaloneTitle != null || _sectionStarts.isNotEmpty;
     _standaloneTitle = null;
+    _liveIndex = null;
+    _liveResumeAt = Duration.zero;
     _isPreparing = true;
     _isPlaying = true;
     _requestStart(startAt);
@@ -1018,28 +1075,50 @@ class PlaybackController extends ChangeNotifier {
         milliseconds: (_paragraphPauseSeconds * 1000 * playbackRate).round(),
       );
       var total = Duration.zero;
-      await for (final index in _prepareSections(request)) {
+      await for (final (:index, :pcm) in _prepareSections(request)) {
         if (request != _playRequest || _isSwitchingEngine) return;
         final section = _sections[index];
         final start = total;
-        final speechDuration = Duration(
-          milliseconds: (section.duration * 1000).round(),
-        );
+        final joined = _liveIndex == index;
+        final offset = joined ? _liveClipEnds.last : Duration.zero;
+        final path = pcm == null
+            ? section.audioPath
+            : await audio.saveClip(pcm);
+        if (request != _playRequest) return;
+        final speechDuration = pcm != null
+            ? Duration(
+                microseconds:
+                    pcm.length *
+                    Duration.microsecondsPerSecond ~/
+                    _liveBytesPerSecond,
+              )
+            : joined
+            ? Duration.zero // Its clips are already in the playlist.
+            : Duration(milliseconds: (section.duration * 1000).round());
         final next = index + 1;
         final pauseAfter =
-            next < _documentSectionCount &&
+            pcm == null &&
+                next < _documentSectionCount &&
                 _sections[next].paragraph != section.paragraph
             ? pause
             : Duration.zero;
         final clip = PlaylistSection(
-          section.audioPath,
+          path,
           speechDuration,
           pauseAfter,
+          offset: offset,
         );
         total += speechDuration + pauseAfter;
+        if (pcm == null) {
+          _liveIndex = null;
+        } else {
+          if (!joined) _liveClipEnds = [];
+          _liveClipEnds.add(offset + speechDuration);
+          _liveIndex = index;
+        }
 
         if (_sectionStarts.isEmpty) {
-          starts.add(start);
+          if (!joined) starts.add(start);
           playlist.add(clip);
           final target = _requestedStartIndex!;
           if (target > index) continue;
@@ -1055,9 +1134,11 @@ class PlaybackController extends ChangeNotifier {
           );
           if (request != _playRequest) return;
         } else {
-          await audio.appendToPlaylist(clip);
-          if (request != _playRequest) return;
-          starts.add(start);
+          if (!joined || speechDuration + pauseAfter > Duration.zero) {
+            await audio.appendToPlaylist(clip);
+            if (request != _playRequest) return;
+          }
+          if (!joined) starts.add(start);
         }
 
         _duration = total;
@@ -1071,6 +1152,7 @@ class PlaybackController extends ChangeNotifier {
       if (request == _playRequest) _message = '$e';
     } finally {
       if (request == _playRequest) {
+        _liveIndex = null;
         _isPreparing = false;
         if (_documentPart != null) _audioCacheRevision++;
         if (_sectionStarts.isEmpty ||
@@ -1090,7 +1172,25 @@ class PlaybackController extends ChangeNotifier {
   bool _hasPlaybackBuffer(int index) =>
       index >= 0 &&
       index < _sectionStarts.length &&
-      _sectionStarts.length - index >= _bufferTarget(index);
+      _sectionStarts.length - index >= _bufferTarget(index) &&
+      (index != _liveIndex || _duration >= _liveResumeAt);
+
+  /// The player caught up with generation in the middle of a section.
+  void _waitForLiveAudio() {
+    if (_requestedStartIndex == null) {
+      // Resume at the end of the last clip heard. A clip appended just now is
+      // unheard, and the reported position can lag slightly behind the end.
+      _requestStart(
+        _activeIndex,
+        _liveClipEnds.reduce(
+          (a, b) => (a - _position).abs() <= (b - _position).abs() ? a : b,
+        ),
+      );
+    }
+    _liveResumeAt = _duration + _liveRefill * playbackRate;
+    _bufferPause ??= audio.pause();
+    notifyListeners();
+  }
 
   void _requestStart(int index, [Duration offset = Duration.zero]) {
     _requestedStartIndex = index;

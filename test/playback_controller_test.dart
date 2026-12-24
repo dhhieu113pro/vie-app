@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/widgets.dart' show Brightness, WidgetsBinding;
@@ -40,14 +41,31 @@ class _FailingHistoryStore implements HistoryStore {
 class _StreamingSynthesis extends FakeSynthesisClient
     implements TurboStreamingSynthesisClient {
   final _sections = <String, Completer<AudioAsset>>{};
+  final _live = <String, StreamController<Uint8List>>{};
   int cancellations = 0;
 
   Completer<AudioAsset> _section(String text) =>
       _sections.putIfAbsent(text, Completer<AudioAsset>.new);
+  StreamController<Uint8List> _pcm(String text) =>
+      _live.putIfAbsent(text, StreamController<Uint8List>.broadcast);
 
-  void finish(String text) => _section(text).complete(
-    AudioAsset(id: '', audioUrl: '', localPath: '/$text.wav', duration: 1),
-  );
+  /// Generates one more second of [text].
+  Future<void> say(String text) async {
+    _pcm(text).add(Uint8List(48000 * 2));
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  void finish(String text) {
+    unawaited(_pcm(text).close());
+    _section(text).complete(
+      AudioAsset(id: '', audioUrl: '', localPath: '/$text.wav', duration: 1),
+    );
+  }
+
+  void failSection(String text) {
+    unawaited(_pcm(text).close());
+    _section(text).completeError(StateError('broken'));
+  }
 
   @override
   TurboAudioStream streamTurboSection(
@@ -57,9 +75,11 @@ class _StreamingSynthesis extends FakeSynthesisClient
   }) {
     final pending = _section(text);
     return (
+      live: _pcm(text).stream,
       audio: pending.future,
       cancel: () {
         cancellations++;
+        unawaited(_pcm(text).close());
         if (!pending.isCompleted)
           pending.completeError(StateError('cancelled'));
       },
@@ -68,6 +88,126 @@ class _StreamingSynthesis extends FakeSynthesisClient
 }
 
 void main() {
+  group('live Turbo', () {
+    late _StreamingSynthesis client;
+    late FakeAudioSink audio;
+    PlaybackController start(String text, {int buffer = 1}) {
+      client = _StreamingSynthesis();
+      audio = FakeAudioSink();
+      final c = PlaybackController(
+        synthesis: client,
+        audio: audio,
+        history: FakeHistoryStore(),
+        actions: FakeAudioActions(),
+        readerEngine: ReaderEngine.vieneu,
+        bufferSettings: PlaybackBuffer(sections: buffer),
+      )..setDocument('Doc', text);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('plays a section while the rest is generated', () async {
+      final c = start('Một.\n\nHai.');
+      final reading = c.playDocument();
+      await Future<void>.delayed(Duration.zero);
+      await client.say('Một.');
+      expect(audio.played, isEmpty);
+      await client.say('Một.');
+      expect(audio.played, ['clip-0']);
+      expect(c.sections.first.state, 'generating');
+      expect(c.isBuffering, isFalse);
+
+      client.finish('Một.');
+      client.finish('Hai.');
+      await reading;
+      expect(audio.playlists.single, [
+        'clip-0',
+        'clip-1',
+        '/Một..wav', // Only the pause between paragraphs.
+        '/Hai..wav',
+      ]);
+      expect(
+        audio.playlistSections.single.map(
+          (s) => (
+            s.offset.inSeconds,
+            s.speechDuration.inSeconds,
+            s.pauseAfter.inSeconds,
+          ),
+        ),
+        [(0, 1, 0), (1, 1, 0), (2, 0, 1), (0, 1, 0)],
+      );
+      expect(c.sections.every((s) => s.state == 'ready'), isTrue);
+      expect(c.duration, const Duration(seconds: 4));
+      await c.playDocument(startAt: 1);
+      expect(audio.playlistSeeks.last, (1, Duration.zero));
+    });
+
+    test('waits for more audio when it runs dry mid-section', () async {
+      final c = start('Một.');
+      final reading = c.playDocument();
+      await Future<void>.delayed(Duration.zero);
+      await client.say('Một.');
+      await client.say('Một.');
+      audio.emit(const Duration(milliseconds: 950));
+      audio.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.isPlaying, isTrue);
+      expect(c.playbackBufferProgress, (ready: 0, target: 1));
+
+      await client.say('Một.');
+      expect(audio.resumeCalls, 0);
+      await client.say('Một.');
+      expect(c.isBuffering, isFalse);
+      expect(audio.playlistSeeks, [(0, const Duration(seconds: 1))]);
+      expect(audio.resumeCalls, 1);
+
+      client.finish('Một.');
+      await reading;
+      expect(c.duration, const Duration(seconds: 4));
+    });
+
+    test('plays what is left when generation ends after running dry', () async {
+      final c = start('Một.');
+      final reading = c.playDocument();
+      await Future<void>.delayed(Duration.zero);
+      await client.say('Một.');
+      await client.say('Một.');
+      audio.emit(const Duration(seconds: 1));
+      audio.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      client.finish('Một.');
+      await reading;
+      expect(audio.playlistSeeks, [(0, const Duration(seconds: 1))]);
+      expect(audio.resumeCalls, 1);
+      expect(c.isPlaying, isTrue);
+    });
+
+    test('a larger buffer still waits for whole sections', () async {
+      final c = start('Một. Hai.', buffer: 2);
+      final reading = c.playDocument();
+      await Future<void>.delayed(Duration.zero);
+      await client.say('Một.');
+      await client.say('Một.');
+      expect(audio.playlists, isEmpty);
+      client.finish('Một.');
+      client.finish('Hai.');
+      await reading;
+      expect(audio.playlists.single, ['/Một..wav', '/Hai..wav']);
+    });
+
+    test('reports a failure after live audio started', () async {
+      final c = start('Một.');
+      final reading = c.playDocument();
+      await Future<void>.delayed(Duration.zero);
+      await client.say('Một.');
+      await client.say('Một.');
+      client.failSection('Một.');
+      await reading;
+      expect(c.message, contains('broken'));
+      expect(c.sections.single.state, 'error');
+    });
+  });
+
   test(
     'Turbo caps the required buffer at the number of remaining sections',
     () async {
@@ -406,35 +546,24 @@ void main() {
     expect(audio.resumeCalls, 1);
   });
 
-  test('Turbo starts after four sections by default', () async {
+  test('Turbo starts after the first section by default', () async {
     final audio = FakeAudioSink();
-    final synthesis = _GatedSections(['Hai.', 'Ba.', 'Bốn.', 'Năm.']);
+    final synthesis = _GatedSections(['Hai.']);
     final c = PlaybackController(
       synthesis: synthesis,
       audio: audio,
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
       turboVoices: true,
-    )..setDocument('Doc', 'Một. Hai. Ba. Bốn. Năm.');
+    )..setDocument('Doc', 'Một. Hai.');
     addTearDown(c.dispose);
 
     final preparation = c.playDocument();
     await synthesis.started('Hai.');
-    synthesis.release('Hai.');
-    await synthesis.started('Ba.');
-    synthesis.release('Ba.');
-    await synthesis.started('Bốn.');
-    expect(c.duration, const Duration(seconds: 36));
-    expect(c.isBuffering, isTrue);
-    expect(audio.resumeCalls, 0);
-
-    synthesis.release('Bốn.');
-    await synthesis.started('Năm.');
-    expect(c.duration, const Duration(seconds: 48));
     expect(c.isBuffering, isFalse);
-    expect(audio.resumeCalls, 1);
+    expect(audio.played, isNotEmpty);
 
-    synthesis.release('Năm.');
+    synthesis.release('Hai.');
     await preparation;
   });
 
