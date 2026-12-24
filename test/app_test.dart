@@ -368,6 +368,115 @@ void main() {
     expect(tester.widget<TextField>(editor).controller!.text, 'A pasted document.');
   });
 
+  testWidgets('paste explains itself when nothing was copied', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(const App());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-add-document')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-paste-text')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reader-editor')), findsNothing);
+    expect(
+      find.text('Hãy sao chép văn bản trước rồi dán vào đây'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the voice panel keeps reading from the same sentence', (
+    tester,
+  ) async {
+    final synthesis = FakeSynthesisClient();
+    final playback = PlaybackController(
+      synthesis: synthesis,
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+      voiceId: 'F1',
+    )..setDocument('Doc', 'Một. Hai. Ba.');
+    addTearDown(playback.dispose);
+    await playback.playDocument(startAt: 1);
+    await tester.pumpWidget(
+      App(playback: playback, loadVoices: fakeVoiceCatalog),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mini-player-bar')));
+    await tester.pumpAndSettle();
+
+    // A small phone with very large text.
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('player-voice')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey(1.5)));
+    await tester.pumpAndSettle();
+    expect(playback.speed, 1.5);
+    expect(tester.takeException(), isNull);
+    synthesis.calls.clear();
+    final row = find.byKey(const Key('voice-row-M1'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect(playback.voiceName, 'Mạnh Dũng');
+    expect((playback.activeIndex, playback.isPlaying), (1, true));
+    expect(synthesis.calls.first, 'Hai.');
+
+    // The paused reader stays paused, and the full list is one tap further.
+    await playback.pause();
+    await tester.tap(find.byKey(const Key('player-speed')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice-panel-more')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voice-search-tab')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('voice-list-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('player-toggle')), findsOneWidget);
+    expect(playback.isPlaying, isFalse);
+  });
+
+  testWidgets('the voice panel respects a sleep timer that ran out', (
+    tester,
+  ) async {
+    final playback = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+      voiceId: 'F1',
+    )..setDocument('Doc', 'Một. Hai. Ba.');
+    addTearDown(playback.dispose);
+    await playback.playDocument();
+    await tester.pumpWidget(
+      App(playback: playback, loadVoices: fakeVoiceCatalog),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mini-player-bar')));
+    await tester.pumpAndSettle();
+    playback.setSleepTimer(minutes: 1);
+    await tester.tap(find.byKey(const Key('player-voice')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey(1.5)));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voice-panel-more')), findsNothing);
+    expect(playback.sleepMinutes, isNull);
+    expect(playback.isPlaying, isFalse);
+  });
+
   testWidgets('deleting the open book asks first, then closes it', (
     tester,
   ) async {

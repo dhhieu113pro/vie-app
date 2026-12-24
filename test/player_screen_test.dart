@@ -42,7 +42,7 @@ void main() {
     for (final label in <String>[
       'Vie',
       'Giọng đọc AI',
-      '1.00x',
+      '1x',
       'Chưa có âm thanh',
     ]) {
       expect(find.text(label), findsOneWidget, reason: 'missing "$label"');

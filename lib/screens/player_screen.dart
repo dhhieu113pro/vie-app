@@ -14,6 +14,7 @@ import 'package:vie_app/widgets/document_audio_status.dart';
 import 'package:vie_app/widgets/playback_progress.dart';
 import 'package:vie_app/widgets/section_status.dart';
 import 'package:vie_app/widgets/voice_avatar.dart';
+import 'package:vie_app/widgets/voice_panel_header.dart';
 import 'package:vie_app/widgets/night_reading.dart';
 import 'package:vie_app/widgets/reading_display.dart';
 
@@ -343,18 +344,6 @@ class PlayerScreen extends StatelessWidget {
     final endLabel = book?.format == 'pdf' ? s.sleepPageEnd : s.sleepChapterEnd;
     final sleeping = sleepAtEnd || sleepMinutes != null;
 
-    Widget pill(List<Widget> children) => Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: p.outlineVariant)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: children,
-      ),
-    );
     return Row(
       spacing: 8,
       children: [
@@ -382,27 +371,21 @@ class PlayerScreen extends StatelessWidget {
             ),
           ),
         ),
-        PopupMenuButton<double>(
+        OutlinedButton(
           key: const Key('player-speed'),
-          tooltip: s.speed,
-          initialValue: player?.speed ?? 1.0,
-          enabled: player != null,
-          onSelected: player?.setSpeed,
-          itemBuilder: (_) => [
-            for (final speed in PlaybackController.speeds)
-              CheckedPopupMenuItem(
-                key: ValueKey(speed),
-                value: speed,
-                checked: speed == player?.speed,
-                child: Text('${speed.toStringAsFixed(2)}x'),
-              ),
-          ],
-          child: pill([
-            Text(
-              '${(player?.speed ?? 1.0).toStringAsFixed(2)}x',
-              style: AppType.labelMd,
-            ),
-          ]),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            side: BorderSide(color: p.outlineVariant),
+            foregroundColor: p.ink,
+            textStyle: AppType.labelMd,
+          ),
+          onPressed: player?.isSwitchingEngine == true ? null : onOpenVoices,
+          child: Text(
+            VoicePanelHeader.speedLabel(player?.speed ?? 1),
+            semanticsLabel:
+                '${s.speed} ${VoicePanelHeader.speedLabel(player?.speed ?? 1)}',
+          ),
         ),
         PopupMenuButton<int>(
           key: const Key('player-sleep'),
@@ -434,19 +417,30 @@ class PlayerScreen extends StatelessWidget {
                 child: Text(endLabel),
               ),
           ],
-          child: pill([
-            Icon(
-              sleeping ? Icons.timer : Icons.timer_outlined,
-              size: 20,
-              color: sleeping ? p.primary : p.inkSoft,
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(side: BorderSide(color: p.outlineVariant)),
             ),
-            if (sleepMinutes != null)
-              Text(
-                "$sleepMinutes'",
-                semanticsLabel: s.sleepMinutes(sleepMinutes),
-                style: AppType.labelMd,
-              ),
-          ]),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Icon(
+                  sleeping ? Icons.timer : Icons.timer_outlined,
+                  size: 20,
+                  color: sleeping ? p.primary : p.inkSoft,
+                ),
+                if (sleepMinutes != null)
+                  Text(
+                    "$sleepMinutes'",
+                    semanticsLabel: s.sleepMinutes(sleepMinutes),
+                    style: AppType.labelMd,
+                  ),
+              ],
+            ),
+          ),
         ),
       ],
     );
