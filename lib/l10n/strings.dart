@@ -12,7 +12,6 @@ class AppStrings {
 
   String get tabLibrary => _t('tabLibrary');
   String get tabSearch => _t('tabSearch');
-  String get tabHome => _t('tabHome');
   String get onlineLoadFailed => _t('onlineLoadFailed');
   String get onlineRetry => _t('onlineRetry');
   String get onlineEmpty => _t('onlineEmpty');
@@ -25,6 +24,7 @@ class AppStrings {
   String get onlineGrid => _t('onlineGrid');
   String get onlineList => _t('onlineList');
   String get addDocument => _t('addDocument');
+  String get add => _t('add');
   String get newDocument => _t('newDocument');
   String get documentChapters => _vi ? 'Chương' : 'Chapters';
   String get documentPages => _vi ? 'Trang' : 'Pages';
@@ -365,7 +365,7 @@ class AppStrings {
 const Map<String, String> _enStrings = {
   'engineOffline': '$appName engine is offline',
   'startEngine': 'Start',
-  'tabLibrary': 'On Device',
+  'tabLibrary': 'Bookshelf',
   'tabSearch': 'Community',
   'onlineLoadFailed': 'Failed to load online documents',
   'onlineRetry': 'Retry',
@@ -378,8 +378,8 @@ const Map<String, String> _enStrings = {
   'onlineDownloadFailed': 'Could not download this document',
   'onlineGrid': 'Grid view',
   'onlineList': 'List view',
-  'tabHome': 'Read',
   'addDocument': 'Add document',
+  'add': 'Add',
   'newDocument': 'New document',
   'numberedDocument': 'Document',
   'editDocument': 'Edit document',
@@ -393,7 +393,7 @@ const Map<String, String> _enStrings = {
   'themeAuto': 'Auto',
   'languageVi': 'Tiếng Việt',
   'languageEn': 'English',
-  'libraryTitle': 'Document library',
+  'libraryTitle': 'Bookshelf',
   'readerTitle': 'Text reader',
   'nowPlaying': 'Now playing',
   'playbackBufferingShort': 'Waiting for audio…',
@@ -664,7 +664,7 @@ const Map<String, String> _enStrings = {
 const Map<String, String> _viStrings = {
   'engineOffline': 'Bộ máy $appName đang tắt',
   'startEngine': 'Khởi động',
-  'tabLibrary': 'Trên thiết bị',
+  'tabLibrary': 'Kệ sách',
   'tabSearch': 'Cộng đồng',
   'onlineLoadFailed': 'Không tải được tài liệu trực tuyến',
   'onlineRetry': 'Thử lại',
@@ -677,8 +677,8 @@ const Map<String, String> _viStrings = {
   'onlineDownloadFailed': 'Không tải được tài liệu này',
   'onlineGrid': 'Dạng lưới',
   'onlineList': 'Dạng danh sách',
-  'tabHome': 'Đọc',
   'addDocument': 'Thêm tài liệu',
+  'add': 'Thêm',
   'newDocument': 'Tài liệu mới',
   'numberedDocument': 'Tài liệu',
   'editDocument': 'Sửa tài liệu',
@@ -692,7 +692,7 @@ const Map<String, String> _viStrings = {
   'themeAuto': 'Tự động',
   'languageVi': 'Tiếng Việt',
   'languageEn': 'English',
-  'libraryTitle': 'Thư viện tài liệu',
+  'libraryTitle': 'Kệ sách',
   'readerTitle': 'Đọc văn bản',
   'nowPlaying': 'Đang phát',
   'playbackBufferingShort': 'Đang chờ âm thanh…',
@@ -747,9 +747,9 @@ const Map<String, String> _viStrings = {
   'softwareLicenses': 'Giấy phép phần mềm',
   'noticeOpenFailed': 'Không thể mở trang thông báo.',
   'filterAll': 'Tất cả',
-  'filterReading': 'Đọc dở',
+  'filterReading': 'Đang đọc',
   'filterFavorites': 'Yêu thích',
-  'filterCompleted': 'Hoàn thành',
+  'filterCompleted': 'Đã xong',
   'filterOffline': 'Ngoại tuyến',
   'quickPaste': 'Dán tạm\nTừ Clipboard',
   'quickScan': 'Quét OCR\nChụp & đọc',

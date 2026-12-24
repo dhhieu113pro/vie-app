@@ -63,21 +63,23 @@ void main() {
           ? const [VoiceOption(id: 'bf_emma', name: 'Emma')]
           : const [VoiceOption(id: 'ngoc_huyen', name: 'Ngọc Huyền')],
     ));
-    final menu = find.byKey(const Key('reader-engine'));
+    await tester.tap(find.byKey(const ValueKey('Giọng đọc')));
+    await tester.pumpAndSettle();
+    final menu = find.byKey(const Key('voice-engine'));
     await tester.tap(menu);
     await tester.pumpAndSettle();
     expect(find.text('English / Tiếng Việt · Supertonic 3'), findsOneWidget);
-    final current = find.byKey(const Key('reader-engine-vieneu'));
+    final current = find.byKey(const Key('voice-engine-vieneu'));
     expect(tester.widget<CheckedPopupMenuItem<ReaderEngine>>(current).checked,
         isTrue);
-    await tester.tap(find.byKey(const Key('reader-engine-kokoro')));
+    await tester.tap(find.byKey(const Key('voice-engine-kokoro')));
     await tester.pumpAndSettle();
     expect(playback.readerEngine, ReaderEngine.kokoro);
     expect(playback.selectedVoiceId, 'af_heart');
 
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('reader-engine-supertonic')));
+    await tester.tap(find.byKey(const Key('voice-engine-supertonic')));
     await tester.pumpAndSettle();
     expect(playback.readerEngine, ReaderEngine.kokoro);
     expect(find.text('Cần cài đặt mô hình cho Supertonic 3.'), findsOneWidget);
@@ -195,22 +197,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.speed, 1.5);
     expect(find.text('1.50x'), findsOneWidget);
-  });
-
-  testWidgets('home shows the active voice when a voice is chosen',
-      (tester) async {
-    final c = PlaybackController(
-      synthesis: FakeSynthesisClient(),
-      audio: FakeAudioSink(),
-      history: FakeHistoryStore(),
-      actions: FakeAudioActions(),
-    );
-    await tester.pumpWidget(App(playback: c));
-    expect(find.byKey(const Key('reader-voice')), findsOneWidget);
-
-    c.setVoice(id: 'manh_dung', name: 'Mạnh Dũng');
-    await tester.pumpAndSettle();
-    expect(find.text('Mạnh Dũng'), findsOneWidget);
   });
 
   testWidgets('voice selection reports the chosen voice', (tester) async {

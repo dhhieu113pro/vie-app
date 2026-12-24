@@ -11,6 +11,11 @@ import 'package:vie_app/services/playback.dart';
 abstract class LibraryStorage {
   Future<String?> read();
   Future<void> write(String value);
+
+  /// Reading progress is kept apart from the documents: it changes with every
+  /// sentence, and the library file holds the full text of every book.
+  Future<String?> readProgress();
+  Future<void> writeProgress(String value);
 }
 
 class FileLibraryStorage implements LibraryStorage {
@@ -19,19 +24,30 @@ class FileLibraryStorage implements LibraryStorage {
   final String root;
 
   String get _path => '$root/library.json';
+  String get _progressPath => '$root/reading-progress.json';
 
   @override
-  Future<String?> read() async {
-    final file = File(_path);
+  Future<String?> read() => _read(_path);
+
+  @override
+  Future<void> write(String value) => _write(_path, value);
+
+  @override
+  Future<String?> readProgress() => _read(_progressPath);
+
+  @override
+  Future<void> writeProgress(String value) => _write(_progressPath, value);
+
+  Future<String?> _read(String path) async {
+    final file = File(path);
     if (!await file.exists()) return null;
     return file.readAsString();
   }
 
-  @override
-  Future<void> write(String value) async {
-    final temporary = File('$_path.tmp');
+  Future<void> _write(String path, String value) async {
+    final temporary = File('$path.tmp');
     await temporary.writeAsString(value, flush: true);
-    await temporary.rename(_path);
+    await temporary.rename(path);
   }
 }
 
@@ -97,6 +113,7 @@ class LibraryStore extends ChangeNotifier {
         _nextDocumentNumber = savedNumber;
       }
       final rows = decoded is Map ? decoded['documents'] : decoded;
+      final progress = await _loadProgress();
       var datedExamples = false;
       var rebrandedExamples = false;
       if (rows is List) {
@@ -114,6 +131,9 @@ class LibraryStore extends ChangeNotifier {
                 'addedAt': stamp,
                 if (_isEpoch(row['updatedAt'])) 'updatedAt': stamp,
               };
+            }
+            if (progress[row['id']] case final Map<String, dynamic> saved) {
+              row = {...row, ...saved};
             }
             final book = LibraryBook.fromJson(row);
             final updated = rebrandWelcomeExample(book);
@@ -184,6 +204,18 @@ class LibraryStore extends ChangeNotifier {
       debugPrint('Loading library failed: $error');
     }
     notifyListeners();
+  }
+
+  Future<Map<String, dynamic>> _loadProgress() async {
+    try {
+      final raw = await _storage?.readProgress();
+      final decoded = raw == null ? null : jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : const {};
+    } catch (error) {
+      // Losing a bookmark must not hide the library.
+      debugPrint('Loading reading progress failed: $error');
+      return const {};
+    }
   }
 
   bool _seedExample(
@@ -279,6 +311,40 @@ class LibraryStore extends ChangeNotifier {
 
   Future<void> remove(String id) =>
       _update(() => _books.where((book) => book.id != id).toList());
+
+  Future<void> setProgress(String id, double progress) =>
+      _queueWrite(() async {
+        final index = _books.indexWhere((book) => book.id == id);
+        if (index < 0) return;
+        final books = [..._books];
+        books[index] = books[index].copyWith(
+          progress: progress,
+          readAt: DateTime.now(),
+        );
+        await _storage?.writeProgress(
+          jsonEncode({
+            for (final book in books)
+              if (book.readAt case final readAt?)
+                book.id: {
+                  'progress': book.progress,
+                  'readAt': readAt.toIso8601String(),
+                },
+          }),
+        );
+        _books = List.unmodifiable(books);
+        notifyListeners();
+      });
+
+  /// The unfinished document that was read last.
+  LibraryBook? get continueReading {
+    LibraryBook? latest;
+    for (final book in filter(1)) {
+      final readAt = book.readAt;
+      if (readAt == null) continue;
+      if (latest == null || readAt.isAfter(latest.readAt!)) latest = book;
+    }
+    return latest;
+  }
 
   Future<void> toggleFavorite(String id) =>
       edit(id, (book) => book.copyWith(favorite: !book.favorite));

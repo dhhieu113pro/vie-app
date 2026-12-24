@@ -27,11 +27,11 @@ void main() {
     final splashTheme = Theme.of(tester.element(find.byType(Scaffold)));
     expect(splashTheme.brightness, Brightness.dark);
     expect(splashTheme.scaffoldBackgroundColor, AppColors.darkCanvas);
-    expect(find.text('Trên thiết bị'), findsNothing);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsNothing);
 
     app.complete(const App());
     await tester.pumpAndSettle();
-    expect(find.text('Trên thiết bị'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsOneWidget);
     expect(find.bySemanticsLabel('Đang mở Vie'), findsNothing);
   });
 
@@ -73,7 +73,7 @@ void main() {
     expect(find.text('Không thể mở Vie.'), findsOneWidget);
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Trên thiết bị'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsOneWidget);
     expect(attempts, 2);
   });
 }

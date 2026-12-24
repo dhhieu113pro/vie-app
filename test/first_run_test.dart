@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vie_app/app.dart';
 import 'package:vie_app/data/library.dart';
 import 'package:vie_app/data/reader_examples.dart';
-import 'package:vie_app/screens/home_scene.dart';
+import 'package:vie_app/screens/library_screen.dart';
 import 'package:vie_app/screens/player_screen.dart';
 import 'package:vie_app/screens/reader_screen.dart';
 import 'package:vie_app/services/cit_playback.dart';
@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsNothing);
-    expect(find.text('Trên thiết bị'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsOneWidget);
   });
 
   testWidgets(
@@ -243,16 +243,16 @@ void main() {
       ),
     );
     expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(find.byType(HomeScene), findsNothing);
+    expect(find.byType(LibraryScreen), findsNothing);
     await tester.tap(find.byKey(const Key('welcome-start')));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeScene), findsNothing);
+    expect(find.byType(LibraryScreen), findsNothing);
     await _showLastSlide(tester);
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
-    expect(find.byType(HomeScene), findsOneWidget);
+    expect(find.byType(LibraryScreen), findsOneWidget);
     expect(find.byType(WelcomeScreen), findsNothing);
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('library-card-example-0')), findsOneWidget);
     expect(library.books.single.id, 'example-0');
@@ -282,7 +282,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(client.startCalls, 0);
       expect(store.isComplete, isTrue);
-      expect(find.byType(HomeScene), findsOneWidget);
+      expect(find.byType(LibraryScreen), findsOneWidget);
     },
   );
 
@@ -293,7 +293,7 @@ void main() {
       App(setupStore: MemorySetupStore(), initialSetupRequired: false),
     );
     expect(find.byType(WelcomeScreen), findsNothing);
-    expect(find.byType(HomeScene), findsOneWidget);
+    expect(find.byType(LibraryScreen), findsOneWidget);
   });
 
   test('upgrade reconciles examples and tracks later installs', () async {
@@ -469,7 +469,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsNothing);
-    expect(find.text('Trên thiết bị'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsOneWidget);
   });
 }
 

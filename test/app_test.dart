@@ -5,8 +5,8 @@ import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:vie_app/app.dart';
 import 'package:vie_app/app_shell.dart';
+import 'package:vie_app/data/library.dart';
 import 'package:vie_app/screens/create_voice_screen.dart';
-import 'package:vie_app/screens/home_scene.dart';
 import 'package:vie_app/screens/player_screen.dart';
 import 'package:vie_app/screens/reader_screen.dart';
 import 'package:vie_app/screens/online_screen.dart';
@@ -17,7 +17,7 @@ import 'package:vie_app/screens/voice_list_screen.dart';
 import 'package:vie_app/screens/welcome_screen.dart';
 import 'package:vie_app/widgets/mini_player.dart';
 import 'package:vie_app/widgets/vie_logo.dart';
-import 'package:vie_app/widgets/document_text_editor.dart';
+import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/online_catalog.dart';
@@ -25,8 +25,7 @@ import 'package:vie_app/services/online_catalog.dart';
 import 'support/fakes.dart';
 
 const tabLabels = [
-  'Đọc',
-  'Trên thiết bị',
+  'Kệ sách',
   if (AppShell.onlineTabEnabled) 'Cộng đồng',
   'Giọng đọc',
   'Cài đặt',
@@ -35,23 +34,21 @@ const tabLabels = [
 Finder shellStack() => find.byKey(const Key('app-destinations'));
 
 void main() {
-  testWidgets('shell respects the Community flag and keeps Add centered',
+  testWidgets('shell respects the Community flag and opens on the bookshelf',
       (tester) async {
     await tester.pumpWidget(const App());
     final labels = <String>[];
     for (final t in tester.widgetList<Text>(find.byType(Text))) {
       final s = t.data ?? '';
-      if (tabLabels.contains(s)) {
-        labels.add(s);
-      }
+      if (tabLabels.contains(s) && !labels.contains(s)) labels.add(s);
     }
     expect(labels, tabLabels);
     expect(
       find.byType(OnlineScreen, skipOffstage: false),
       AppShell.onlineTabEnabled ? findsOneWidget : findsNothing,
     );
-    final plus = tester.getCenter(find.byKey(const Key('nav-add-document')));
-    expect(plus.dx, tester.getSize(find.byType(Scaffold)).width / 2);
+    expect(find.byKey(const Key('nav-add-document')), findsOneWidget);
+    expect(find.byKey(const Key('library-search-field')), findsOneWidget);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme?.brightness, Brightness.light);
     expect(app.themeMode, ThemeMode.dark);
@@ -80,8 +77,6 @@ void main() {
     await playback.playDocument();
     await tester.pumpWidget(App(playback: playback));
 
-    expect(find.byType(MiniPlayer), findsNothing);
-    await tester.tap(find.text('Trên thiết bị'));
     await tester.pumpAndSettle();
     expect(find.byType(MiniPlayer), findsOneWidget);
     await tester.tap(find.byKey(const Key('mini-play')));
@@ -117,18 +112,16 @@ void main() {
 
     final miniPlayer = find.byType(MiniPlayer);
     for (final tab in tabLabels) {
-      await tester.tap(find.text(tab));
+      await tester.tap(find.byKey(ValueKey(tab)));
       await tester.pumpAndSettle();
       expect(miniPlayer, findsNothing);
     }
 
-    await tester.tap(find.text('Đọc'));
-    await tester.pumpAndSettle();
     playback.setDocument('Doc', 'Một đoạn.');
     await playback.playDocument();
     await tester.pumpAndSettle();
-    expect(miniPlayer, findsNothing);
-    await tester.tap(find.text('Cài đặt'));
+    expect(miniPlayer, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('Cài đặt')));
     await tester.pumpAndSettle();
     expect(miniPlayer, findsOneWidget);
 
@@ -237,7 +230,7 @@ void main() {
     addTearDown(playback.dispose);
     await tester.pumpWidget(App(playback: playback));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('library-search-field')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -305,9 +298,8 @@ void main() {
     await tester.tap(find.text('Cài đặt'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings-voices')), findsNothing);
-    await tester.tap(find.text('Đọc'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
-    expectVoiceIn('reader-voice');
 
     await tester.tap(find.byKey(const Key('nav-add-document')));
     await tester.pumpAndSettle();
@@ -318,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await playback.playDocument();
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mini-player-bar')));
     await tester.pumpAndSettle();
@@ -376,102 +368,58 @@ void main() {
     expect(tester.widget<TextField>(editor).controller!.text, 'A pasted document.');
   });
 
-  testWidgets('Home plays text directly and saves it to Search recents',
-      (tester) async {
+  testWidgets('a closed book continues from the bookshelf where it stopped', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetViewInsets);
-    final synthesis = FakeSynthesisClient();
+    final audio = FakeAudioSink();
     final playback = PlaybackController(
-      synthesis: synthesis,
-      audio: FakeAudioSink(),
+      synthesis: FakeCachedSynthesisClient(),
+      audio: audio,
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
     );
     addTearDown(playback.dispose);
-    await tester.pumpWidget(App(playback: playback));
-    await tester.pumpAndSettle();
-
-    final input = find.byKey(const Key('home-text'));
-    final play = find.byKey(const Key('home-play'));
-    expect(find.text('Vie. Offline AI Voice'), findsOneWidget);
-    expect(
-      find.image(const AssetImage('assets/brand/vie-logo.png')),
-      findsOneWidget,
+    final store = LibraryStore(FakeLibraryStorage());
+    await store.add(
+      LibraryBook(
+        id: 'book',
+        title: 'Truyện dài',
+        author: '',
+        format: 'txt',
+        sourcePath: '',
+        text: 'Câu một. Câu hai. Câu ba.',
+        addedAt: DateTime(2026),
+      ),
     );
-    expect(find.text('Tài liệu gần đây'), findsNothing);
-    expect(find.byType(DocumentTextEditor), findsOneWidget);
-    for (final action in ['copy', 'paste', 'clear']) {
-      expect(find.byKey(Key('home-editor-$action')), findsOneWidget);
-    }
-    expect(playback.paragraphPauseSeconds, 1);
-    expect(tester.widget<FilledButton>(play).onPressed, isNull);
-    final homeSpeed = find.byKey(const Key('home-speed'));
-    await tester.ensureVisible(homeSpeed);
-    await tester.tap(homeSpeed);
+    await tester.pumpWidget(App(playback: playback, libraryStore: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1.50x').last);
-    await tester.pumpAndSettle();
-    expect(playback.speed, 1.5);
-    final homePause = find.byKey(const Key('home-paragraph-pause'));
-    await tester.ensureVisible(homePause);
-    await tester.tap(homePause);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('2 s').last);
-    await tester.pumpAndSettle();
-    expect(playback.paragraphPauseSeconds, 2);
-    await tester.ensureVisible(input);
-    expect(tester.getSize(input).height, greaterThan(100));
-    await tester.enterText(input, 'Một đoạn. Hai đoạn.');
-    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-    await tester.pumpAndSettle();
-    expect(play.hitTestable(), findsOneWidget);
-    await tester.tap(play);
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
+    final resume = find.byKey(const Key('library-continue'));
+    expect(resume, findsNothing);
 
-    expect(find.byType(PlayerScreen), findsOneWidget);
-    expect(synthesis.calls, ['Một đoạn.', 'Hai đoạn.']);
-    expect(playback.isPlaying, isTrue);
-    await tester.tap(find.byKey(const Key('player-toggle')));
+    await tester.tap(find.byKey(const Key('library-play-book')));
     await tester.pumpAndSettle();
-    expect(playback.isPlaying, isFalse);
     await tester.tap(find.byKey(const Key('player-minimize')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mini-next')));
+    await tester.pumpAndSettle();
+    expect(playback.activeIndex, 1);
+    expect(store.books.single.progress, closeTo(0.32, 0.05));
+    expect(resume, findsNothing);
+    await tester.tap(find.byKey(const Key('mini-close')));
+    await tester.pumpAndSettle();
+    expect(playback.activeIndex, 0);
 
-    final continueListening = find.byKey(const Key('home-continue'));
-    await tester.scrollUntilVisible(
-      continueListening,
-      -180,
-      scrollable: find
-          .descendant(
-            of: find.byType(HomeScene),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.pumpAndSettle();
-    expect(continueListening.hitTestable(), findsOneWidget);
-    await tester.tap(continueListening);
-    await tester.pumpAndSettle();
-    expect(playback.isPlaying, isTrue);
-    await tester.tap(find.byKey(const Key('player-minimize')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Trên thiết bị'));
-    await tester.pumpAndSettle();
-    expect(find.text('Thư viện tài liệu'), findsOneWidget);
-    await tester.tap(find.text('Tài liệu 1').first);
+    expect(resume.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(resume);
     await tester.pumpAndSettle();
     expect(find.byType(PlayerScreen), findsOneWidget);
-    expect(synthesis.calls, ['Một đoạn.', 'Hai đoạn.']);
-    await tester.tap(find.byKey(const Key('player-minimize')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Đọc'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(input).controller!.text, 'Một đoạn. Hai đoạn.');
+    expect(playback.activeIndex, 1);
+    expect(playback.isPlaying, isTrue);
   });
 
   testWidgets('Community fetches the shared catalog only when enabled', (

@@ -82,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
 
     playback.setDocument('Other reading', 'Other text.');
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bản tin buổi sáng'));
     await tester.pumpAndSettle();
@@ -174,9 +174,9 @@ void main() {
     await tester.pumpWidget(App(libraryStore: library));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
-    expect(find.text('Thư viện tài liệu'), findsOneWidget);
+    expect(find.byKey(const Key('library-search-field')), findsOneWidget);
     Finder document(int day) => find.byKey(Key('library-card-$day'));
     expect(library.recent.map((book) => book.id).toList(),
         ['1', '7', '6', '5', '4', '3', '2']);
@@ -247,7 +247,7 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     await tester.pumpAndSettle();
 
     // Choose a voice from the catalog.
-    await tester.tap(find.byKey(const Key('reader-voice')));
+    await tester.tap(find.byKey(const ValueKey('Giọng đọc')));
     await tester.pumpAndSettle();
     expect(find.byType(VoiceListScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('voice-preview-M1')));
@@ -262,6 +262,8 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     expect(playback.voiceId, 'M1');
 
     // Type the whole article in the editor.
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nav-add-document')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-new-document')));
@@ -294,7 +296,7 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mini-player-bar')));
     await tester.pumpAndSettle();

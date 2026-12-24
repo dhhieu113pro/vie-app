@@ -184,6 +184,7 @@ HistoryItem historyItem(String id, String url) => HistoryItem(
 
 class FakeLibraryStorage implements LibraryStorage {
   String? value;
+  String? progress;
   int writes = 0;
 
   @override
@@ -194,6 +195,12 @@ class FakeLibraryStorage implements LibraryStorage {
     value = data;
     writes++;
   }
+
+  @override
+  Future<String?> readProgress() async => progress;
+
+  @override
+  Future<void> writeProgress(String data) async => progress = data;
 }
 
 
@@ -231,4 +238,28 @@ class FakeVoiceClones extends VoiceCloneClient {
   }) async {
     saved.add(SavedVoice(id, name, model));
   }
+}
+
+/// Remembers what it generated, like the on-disk audio cache.
+class FakeCachedSynthesisClient extends FakeSynthesisClient
+    implements CachedSynthesisClient {
+  final _cache = <String, AudioAsset>{};
+
+  @override
+  Future<AudioAsset> generate(
+    String text, {
+    double speed = 1,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  }) async => _cache[text] = await super.generate(text);
+
+  @override
+  Future<AudioAsset?> lookupCached(
+    String text, {
+    required double speed,
+    String? voiceId,
+    String? voiceName,
+    String? language,
+  }) async => _cache[text];
 }

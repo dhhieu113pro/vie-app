@@ -47,14 +47,17 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     final date = find.text('2 giờ trước');
     expect(date, findsOneWidget);
     final card = find.byKey(const Key('library-card-b1'));
-    await tester.tap(find.byKey(const Key('library-heart-b1')));
+    await tester.tap(find.byKey(const Key('library-actions-b1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('library-favorite-b1')));
     await tester.pumpAndSettle();
     expect(store.books.single.favorite, isTrue);
+    expect(find.byKey(const Key('library-heart-b1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('library-favorites-filter')));
     await tester.pumpAndSettle();
     expect(card, findsOneWidget);
@@ -145,7 +148,7 @@ void main() {
           ),
         );
 
-        await tester.tap(find.text('On Device'));
+        await tester.tap(find.byKey(const ValueKey('Bookshelf')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('library-card-pages')));
         await tester.pumpAndSettle();
@@ -264,7 +267,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('On Device'));
+    await tester.tap(find.byKey(const ValueKey('Bookshelf')));
     await tester.pumpAndSettle();
     final document = find.byKey(const Key('library-card-cached'));
     final export = find.byKey(const Key('player-export'));
@@ -273,8 +276,6 @@ void main() {
       matching: find.byTooltip(label),
     );
 
-    expect(find.text('1/2 finished'), findsOneWidget);
-    expect(find.byTooltip('Partially generated'), findsOneWidget);
     await tester.tap(document);
     await tester.pumpAndSettle();
     expect(find.text('1/2 finished'), findsOneWidget);
@@ -307,7 +308,7 @@ void main() {
   });
 
   testWidgets(
-    'Library creates categorized documents and shows real audio status',
+    'Library creates categorized documents and the player shows audio status',
     (tester) async {
       final library = LibraryStore(FakeLibraryStorage());
       final synthesis = _PendingSynthesis();
@@ -328,7 +329,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('On Device'));
+      await tester.tap(find.byKey(const ValueKey('Bookshelf')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('library-import')), findsNothing);
       expect(find.byKey(const Key('library-new-document')), findsNothing);
@@ -371,13 +372,8 @@ void main() {
 
       final book = library.books.single;
       expect(book.category, 'Notes');
-      expect(find.text('Notes'), findsOneWidget);
-      expect(find.byTooltip('Audio not generated'), findsOneWidget);
-      expect(find.byType(SliverGrid), findsOneWidget);
-      expect(find.byTooltip('List view'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('library-layout')));
-      await tester.pumpAndSettle();
       expect(find.byType(SliverGrid), findsNothing);
+      expect(find.byTooltip('Grid view'), findsOneWidget);
       await tester.tap(find.byKey(const Key('library-layout')));
       await tester.pumpAndSettle();
       expect(find.byType(SliverGrid), findsOneWidget);
@@ -392,7 +388,6 @@ void main() {
       final miniPlayer = find.byKey(const Key('mini-player-bar'));
       final player = find.byType(PlayerScreen);
       final export = find.byKey(const Key('player-export'));
-      final generating = find.byTooltip('Generating audio…');
       final waiting = find.text('Waiting for audio… 0/1 sections ready');
       Finder within(Finder parent, Finder child) =>
           find.descendant(of: parent, matching: child);
@@ -404,13 +399,10 @@ void main() {
       await tester.tap(find.byKey(const Key('player-minimize')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      expect(within(card, generating), findsOneWidget);
-      expect(within(card, find.byIcon(Icons.hourglass_top)), findsOneWidget);
       expect(
         within(miniPlayer, find.text('Waiting for audio… 0/1')),
         findsOneWidget,
       );
-      expect(find.text('Generating audio…'), findsNothing);
       await tester.tap(card);
       await tester.pumpAndSettle();
       expect(within(player, waiting), findsOneWidget);
@@ -424,19 +416,7 @@ void main() {
       expect(tester.widget<IconButton>(export).onPressed, isNotNull);
       await tester.tap(find.byKey(const Key('player-minimize')));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Ready to play'), findsOneWidget);
       expect(library.books.single.updatedAt, book.updatedAt);
-      await tester.tap(find.text('On Device'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Ready to play'), findsOneWidget);
-
-      playback.setDocument('Other document', 'Another sentence.');
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Ready to play'), findsOneWidget);
-      playback.setVoice(id: 'other', name: 'Other voice');
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Audio not generated'), findsOneWidget);
-      expect(find.text('0/1 finished'), findsOneWidget);
     },
   );
 }

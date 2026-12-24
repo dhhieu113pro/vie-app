@@ -315,7 +315,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const App());
-    expect(find.text('Trên thiết bị'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsOneWidget);
     await tester.tap(find.text('Cài đặt'));
     await tester.pumpAndSettle();
     final row = find.byKey(const Key('settings-language-appearance'));
@@ -331,9 +331,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-appearance-back')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('On Device'));
+    await tester.tap(find.byKey(const ValueKey('Bookshelf')));
     await tester.pumpAndSettle();
-    expect(find.text('On Device'), findsWidgets);
-    expect(find.text('Trên thiết bị'), findsNothing);
+    expect(find.byKey(const ValueKey('Bookshelf')), findsWidgets);
+    expect(find.byKey(const ValueKey('Kệ sách')), findsNothing);
   });
 }

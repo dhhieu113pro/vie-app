@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 
-/// Shared monochrome theme for Vie.
+/// Shared paper theme for Vie.
 class AppTheme {
   static const defaultMode = ThemeMode.dark;
 
@@ -11,9 +11,8 @@ class AppTheme {
     final p = AppPalette(brightness);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: Colors.black,
+          seedColor: AppColors.primary,
           brightness: brightness,
-          dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
         ).copyWith(
           primary: p.primary,
           onPrimary: p.onPrimary,
@@ -34,6 +33,7 @@ class AppTheme {
           surfaceContainerLow: p.surfaceContainerLow,
           surfaceContainer: p.surfaceContainer,
           surfaceContainerHigh: p.surfaceContainerHigh,
+          surfaceContainerHighest: p.surfaceContainerHigh,
           outline: p.outline,
           outlineVariant: p.outlineVariant,
         );

@@ -475,6 +475,7 @@ class PlaybackController extends ChangeNotifier {
         (this.text == text && _documentParts.contains(part)
             ? _documentParts
             : const []);
+    if (this.title != title || this.text != text) _placeAhead = 0;
     this.title = title;
     this.text = text;
     _documentPart = part;
@@ -487,6 +488,84 @@ class PlaybackController extends ChangeNotifier {
     _message = '';
     notifyListeners();
     unawaited(_restoreGeneratedSections());
+  }
+
+  // A saved place that playback had to start before. It stands until playback
+  // gets there, so listening again to earlier text does not lose it.
+  double _placeAhead = 0;
+
+  /// How far playback is through the whole document, from 0 to 1, or null when
+  /// there is no new place to save.
+  double? get documentProgress {
+    if (_sectionStarts.isEmpty || !hasDocumentForPlayer || text.isEmpty) {
+      return null;
+    }
+    if (!_isPlaying &&
+        !_isPreparing &&
+        _activeIndex == _documentSectionCount - 1 &&
+        position >= _duration &&
+        nextDocumentPart == null) {
+      return 1;
+    }
+    var before = 0;
+    var total = 0;
+    for (var index = 0; index < _documentSectionCount; index++) {
+      final length = _sections[index].text.length;
+      if (index < _activeIndex) before += length;
+      total += length;
+    }
+    final start = _documentPart?.start ?? 0;
+    final end = _documentPart?.end ?? text.length;
+    final progress = (start + (end - start) * before / total) / text.length;
+    if (progress < _placeAhead) return null;
+    _placeAhead = 0;
+    return progress;
+  }
+
+  /// Selects the place saved by [documentProgress], so the next play starts
+  /// there.
+  // shortcut: audio is prepared from the start of a chapter, so this stops at
+  // the first sentence without saved audio instead of leaving the listener
+  // waiting for all the ones before it; upgrade when playback can prepare from
+  // any sentence.
+  Future<void> restoreProgress(double progress) async {
+    if (progress <= 0 || progress >= 1 || playbackTitle != null) return;
+    // Half a character absorbs the rounding of a saved fraction.
+    final at = progress * text.length + 0.5;
+    if (_documentPart != null && _documentParts.isNotEmpty) {
+      final part = _documentParts.lastWhere(
+        (part) => part.start <= at,
+        orElse: () => _documentParts.first,
+      );
+      if (part != _documentPart) {
+        setDocument(title, text, part: part, documentParts: _documentParts);
+      }
+    }
+    final sections = _sections;
+    final count = _documentSectionCount;
+    final start = _documentPart?.start ?? 0;
+    final end = _documentPart?.end ?? text.length;
+    final total = sections
+        .take(count)
+        .fold(0, (sum, section) => sum + section.text.length);
+    var left = (at - start) * total / (end - start);
+    var target = 0;
+    while (target < count - 1 && left >= sections[target].text.length) {
+      left -= sections[target].text.length;
+      target++;
+    }
+    final wanted = target;
+    final lookup = _cachedAudioLookup();
+    for (var index = 0; index < target; index++) {
+      if (_sectionReady(sections[index])) continue;
+      if (lookup == null || await lookup(sections[index].text) == null) {
+        target = index;
+      }
+    }
+    if (!identical(sections, _sections) || playbackTitle != null) return;
+    if (target < wanted) _placeAhead = progress;
+    _activeIndex = count == 0 ? -1 : target;
+    notifyListeners();
   }
 
   DocumentPart? get nextDocumentPart {
@@ -664,6 +743,8 @@ class PlaybackController extends ChangeNotifier {
   /// A speed or voice change makes existing audio stale: the next play must
   /// regenerate it with the new settings.
   void _invalidateAudio() {
+    final place = documentProgress;
+    if (place != null && place < 1) _placeAhead = place;
     unawaited(_cancelPlayback());
     _sections = _sections
         .map((s) => s.copyWith(state: 'idle', audioPath: '', duration: 0))

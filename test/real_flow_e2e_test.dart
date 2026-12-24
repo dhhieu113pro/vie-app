@@ -72,8 +72,8 @@ void main() {
     expect(find.byType(DownloadInitScreen, skipOffstage: false), findsNothing);
     expect(store.isComplete, isTrue);
 
-    // 2. Open a recent document from On Device to view its sections.
-    await tester.tap(find.text('Trên thiết bị'));
+    // 2. Open a recent document from the bookshelf to view its sections.
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('library-card-document')));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     // 4. Mini-player works after leaving the full player.
     await tester.tap(find.byKey(const Key('player-minimize')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trên thiết bị'));
+    await tester.tap(find.byKey(const ValueKey('Kệ sách')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mini-player-bar')), findsOneWidget);
     final date = find.text('2 giờ trước');
