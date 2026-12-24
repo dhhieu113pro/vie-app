@@ -252,12 +252,9 @@ class PlaybackController extends ChangeNotifier {
       notifyListeners();
     });
     _indexSub = audio.playlistIndex.listen((index) {
-      if (_sectionStarts.isEmpty ||
-          index >= _sectionStarts.length ||
-          index == _activeIndex) {
-        return;
-      }
-      _activeIndex = index;
+      final section = _firstSection + index;
+      if (index >= _sectionStarts.length || section == _activeIndex) return;
+      _activeIndex = section;
       _position = Duration.zero;
       notifyListeners();
     });
@@ -276,9 +273,9 @@ class PlaybackController extends ChangeNotifier {
         return;
       }
       final next = _activeIndex + 1;
-      final end = next < _sectionStarts.length ? _sectionStarts[next] : _duration;
-      _position = end - _sectionStarts[_activeIndex];
-      if (next < _sectionStarts.length ||
+      final end = next < _loadedEnd ? _startOf(next) : _duration;
+      _position = end - _startOf(_activeIndex);
+      if (next < _loadedEnd ||
           (_isPreparing && next < _documentSectionCount)) {
         if (_requestedStartIndex == null) _requestStart(next);
         if (!_hasPlaybackBuffer(_requestedStartIndex!)) {
@@ -286,7 +283,13 @@ class PlaybackController extends ChangeNotifier {
         }
         unawaited(_startRequestedSection());
       } else {
-        if (_isPlaying &&
+        if (_sleepAtPartEnd && next == _documentSectionCount) {
+          _sleepAtPartEnd = false;
+          if (nextDocumentPart case final part?) {
+            setDocument(title, text, part: part, documentParts: _documentParts);
+            return;
+          }
+        } else if (_isPlaying &&
             next == _documentSectionCount &&
             _advanceDocumentPart()) {
           return;
@@ -313,7 +316,14 @@ class PlaybackController extends ChangeNotifier {
   StreamSubscription<Duration>? _positionSub;
   late final StreamSubscription<int> _indexSub;
   late final StreamSubscription<void> _completedSub;
+  // The playlist can start at any section, so its positions count from there.
   List<Duration> _sectionStarts = const [];
+  int _firstSection = 0;
+  // Where each section before the playlist would start, partly estimated.
+  List<Duration> _skippedStarts = const [];
+  Duration _skipped = Duration.zero;
+  int get _loadedEnd => _firstSection + _sectionStarts.length;
+  Duration _startOf(int index) => _sectionStarts[index - _firstSection];
   int _documentSectionCount = 0;
   int _playRequest = 0;
   int? _requestedStartIndex;
@@ -340,6 +350,7 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     bufferSettings?.removeListener(_bufferChanged);
+    _sleepTimer?.cancel();
     unawaited(_cancelPlayback());
     _sections = const [];
     _positionSub?.cancel();
@@ -443,20 +454,21 @@ class PlaybackController extends ChangeNotifier {
     final index = _requestedStartIndex!;
     final target = _bufferTarget(index);
     if (index == _liveIndex) return (ready: 0, target: target);
-    final ready = math.max(0, math.min(_sectionStarts.length - index, target));
+    final ready = math.max(0, math.min(_loadedEnd - index, target));
     return (ready: ready, target: target);
   }
 
   Duration get position {
     if (_sectionStarts.isEmpty) return _position;
-    final start = _sectionStarts[_activeIndex];
-    final end = _activeIndex + 1 < _sectionStarts.length
-        ? _sectionStarts[_activeIndex + 1]
+    final start = _startOf(_activeIndex);
+    final end = _activeIndex + 1 < _loadedEnd
+        ? _startOf(_activeIndex + 1)
         : _duration;
     final position = start + _position;
-    return position > end ? end : position;
+    return _skipped + (position > end ? end : position);
   }
-  Duration get duration => _duration;
+  Duration get duration =>
+      _sectionStarts.isEmpty ? _duration : _skipped + _duration;
   String get message => _message;
   SectionState? get active =>
       _activeIndex >= 0 && _activeIndex < _sections.length
@@ -475,7 +487,6 @@ class PlaybackController extends ChangeNotifier {
         (this.text == text && _documentParts.contains(part)
             ? _documentParts
             : const []);
-    if (this.title != title || this.text != text) _placeAhead = 0;
     this.title = title;
     this.text = text;
     _documentPart = part;
@@ -490,12 +501,8 @@ class PlaybackController extends ChangeNotifier {
     unawaited(_restoreGeneratedSections());
   }
 
-  // A saved place that playback had to start before. It stands until playback
-  // gets there, so listening again to earlier text does not lose it.
-  double _placeAhead = 0;
-
   /// How far playback is through the whole document, from 0 to 1, or null when
-  /// there is no new place to save.
+  /// none of its audio is loaded.
   double? get documentProgress {
     if (_sectionStarts.isEmpty || !hasDocumentForPlayer || text.isEmpty) {
       return null;
@@ -503,7 +510,7 @@ class PlaybackController extends ChangeNotifier {
     if (!_isPlaying &&
         !_isPreparing &&
         _activeIndex == _documentSectionCount - 1 &&
-        position >= _duration &&
+        position >= duration &&
         nextDocumentPart == null) {
       return 1;
     }
@@ -516,19 +523,12 @@ class PlaybackController extends ChangeNotifier {
     }
     final start = _documentPart?.start ?? 0;
     final end = _documentPart?.end ?? text.length;
-    final progress = (start + (end - start) * before / total) / text.length;
-    if (progress < _placeAhead) return null;
-    _placeAhead = 0;
-    return progress;
+    return (start + (end - start) * before / total) / text.length;
   }
 
   /// Selects the place saved by [documentProgress], so the next play starts
   /// there.
-  // shortcut: audio is prepared from the start of a chapter, so this stops at
-  // the first sentence without saved audio instead of leaving the listener
-  // waiting for all the ones before it; upgrade when playback can prepare from
-  // any sentence.
-  Future<void> restoreProgress(double progress) async {
+  void restoreProgress(double progress) {
     if (progress <= 0 || progress >= 1 || playbackTitle != null) return;
     // Half a character absorbs the rounding of a saved fraction.
     final at = progress * text.length + 0.5;
@@ -554,16 +554,6 @@ class PlaybackController extends ChangeNotifier {
       left -= sections[target].text.length;
       target++;
     }
-    final wanted = target;
-    final lookup = _cachedAudioLookup();
-    for (var index = 0; index < target; index++) {
-      if (_sectionReady(sections[index])) continue;
-      if (lookup == null || await lookup(sections[index].text) == null) {
-        target = index;
-      }
-    }
-    if (!identical(sections, _sections) || playbackTitle != null) return;
-    if (target < wanted) _placeAhead = progress;
     _activeIndex = count == 0 ? -1 : target;
     notifyListeners();
   }
@@ -741,15 +731,13 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// A speed or voice change makes existing audio stale: the next play must
-  /// regenerate it with the new settings.
+  /// regenerate it with the new settings, from the same sentence.
   void _invalidateAudio() {
-    final place = documentProgress;
-    if (place != null && place < 1) _placeAhead = place;
     unawaited(_cancelPlayback());
     _sections = _sections
         .map((s) => s.copyWith(state: 'idle', audioPath: '', duration: 0))
         .toList();
-    _activeIndex = _sections.isEmpty ? -1 : 0;
+    if (!hasDocumentForPlayer) _activeIndex = _sections.isEmpty ? -1 : 0;
     _isPlaying = false;
     _position = Duration.zero;
     _duration = Duration.zero;
@@ -814,12 +802,15 @@ class PlaybackController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final resumeAt = _isPlaying ? _activeIndex : null;
+    final place = _activeIndex;
+    final resume = _isPlaying;
     final stopped = stop();
     final request = _playRequest;
-    if (resumeAt == null) return;
+    _activeIndex = place;
+    notifyListeners();
+    if (!resume) return;
     unawaited(stopped.then((_) async {
-      if (request == _playRequest) await playDocument(startAt: resumeAt);
+      if (request == _playRequest) await playDocument(startAt: place);
     }));
   }
 
@@ -927,6 +918,7 @@ class PlaybackController extends ChangeNotifier {
     final hadPlayback = playbackTitle != null;
     if (_documentPart != null && _isPreparing) _audioCacheRevision++;
     _sectionStarts = const [];
+    _firstSection = 0;
     _standaloneTitle = null;
     _requestedStartIndex = null;
     _bufferPause = null;
@@ -957,18 +949,19 @@ class PlaybackController extends ChangeNotifier {
         startAt >= _documentSectionCount) {
       return;
     }
-    if (!_isPreparing && _sectionStarts.length < _documentSectionCount) {
+    if (_mustPrepareFrom(startAt) ||
+        !_isPreparing && _loadedEnd < _documentSectionCount) {
       await _prepareDocument(startAt);
       return;
     }
-    if (startAt >= _sectionStarts.length) {
+    if (startAt == _loadedEnd) {
       _requestStart(startAt);
       _isPlaying = true;
       if (_sectionStarts.isNotEmpty) await audio.pause();
     } else {
       final needsResume = !_isPlaying && _requestedStartIndex == null;
       _isPlaying = true;
-      await seek(_sectionStarts[startAt]);
+      await _seekLoaded(_startOf(startAt));
       if (needsResume && _isPlaying && _requestedStartIndex == null) {
         await audio.resume();
       }
@@ -976,11 +969,34 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether [index] is outside the playlist and is not the section being
+  /// added to it now, so waiting for it would mean sitting through others.
+  bool _mustPrepareFrom(int index) =>
+      _sectionStarts.isEmpty && !_isPreparing ||
+      index < _firstSection ||
+      index > _loadedEnd;
+
+  /// Selects a sentence and keeps playing or stays paused.
+  Future<void> _moveTo(int index) async {
+    if (_isClearingAudio || _isSwitchingEngine) return;
+    if (_mustPrepareFrom(index) || !_isPreparing && index == _loadedEnd) {
+      await _prepareDocument(index, play: _isPlaying);
+    } else if (index == _loadedEnd) {
+      _requestStart(index);
+      if (_isPlaying && _sectionStarts.isNotEmpty) {
+        _bufferPause ??= audio.pause();
+      }
+      notifyListeners();
+    } else {
+      await _seekLoaded(_startOf(index));
+    }
+  }
+
   /// Yields each section once it is ready. Sections the listener is waiting for
   /// also yield clips of [pcm] first, unless the buffer asks for whole sections.
   Stream<({int index, Uint8List? pcm})> _prepareSections(int request) async* {
     final client = synthesis;
-    for (var index = 0; index < _documentSectionCount; index++) {
+    for (var index = _firstSection; index < _documentSectionCount; index++) {
       if (request != _playRequest || _isSwitchingEngine) return;
       final sections = _sections;
       final section = sections[index];
@@ -1040,14 +1056,27 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  Future<void> _prepareDocument(int startAt, {bool saveToHistory = true}) async {
+  Future<void> _prepareDocument(
+    int startAt, {
+    bool saveToHistory = true,
+    bool play = true,
+  }) async {
     final request = ++_playRequest;
     final hadPlayback = _standaloneTitle != null || _sectionStarts.isNotEmpty;
+    _cancelTurboTransport?.call();
+    _cancelTurboTransport = null;
+    _bufferPause = null;
+    _firstSection = startAt;
+    // Audio that is already there costs nothing to include.
+    while (_firstSection > 0 && _sectionReady(_sections[_firstSection - 1])) {
+      _firstSection--;
+    }
+    _estimateSkipped();
     _standaloneTitle = null;
     _liveIndex = null;
     _liveResumeAt = Duration.zero;
     _isPreparing = true;
-    _isPlaying = true;
+    _isPlaying = play;
     _requestStart(startAt);
     _activeIndex = startAt;
     _sectionStarts = const [];
@@ -1129,7 +1158,7 @@ class PlaybackController extends ChangeNotifier {
           if (startPlaying) _requestedStartIndex = null;
           await audio.playPlaylist(
             playlist,
-            startIndex: target,
+            startIndex: target - _firstSection,
             startPlaying: startPlaying,
           );
           if (request != _playRequest) return;
@@ -1148,6 +1177,11 @@ class PlaybackController extends ChangeNotifier {
       }
       _isPreparing = false;
       await _startRequestedSection();
+      // Export needs the skipped sections too; nobody is waiting for them.
+      for (var index = 0; index < _firstSection; index++) {
+        if (request != _playRequest) return;
+        await _generateSection(index, select: false);
+      }
     } catch (e) {
       if (request == _playRequest) _message = '$e';
     } finally {
@@ -1170,9 +1204,9 @@ class PlaybackController extends ChangeNotifier {
       math.min(_bufferSize, _documentSectionCount - index);
 
   bool _hasPlaybackBuffer(int index) =>
-      index >= 0 &&
-      index < _sectionStarts.length &&
-      _sectionStarts.length - index >= _bufferTarget(index) &&
+      index >= _firstSection &&
+      index < _loadedEnd &&
+      _loadedEnd - index >= _bufferTarget(index) &&
       (index != _liveIndex || _duration >= _liveResumeAt);
 
   /// The player caught up with generation in the middle of a section.
@@ -1205,7 +1239,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _startRequestedSection() async {
     final index = _requestedStartIndex;
     if (!_isPlaying || index == null || !_hasPlaybackBuffer(index)) return;
-    await seek(_sectionStarts[index] + _requestedStartOffset);
+    await _seekLoaded(_startOf(index) + _requestedStartOffset);
   }
 
   Future<void> selectSection(int index) => index < _documentSectionCount
@@ -1249,6 +1283,34 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> toggle() => _isPlaying ? pause() : resume();
 
+  static const sleepMinuteOptions = [10, 20, 30, 45, 60];
+  Timer? _sleepTimer;
+  int _sleepMinutes = 0;
+  bool _sleepAtPartEnd = false;
+
+  /// Whole minutes until playback pauses, or null without a timer.
+  int? get sleepMinutes => _sleepMinutes == 0 ? null : _sleepMinutes;
+  bool get sleepAtPartEnd => _sleepAtPartEnd;
+
+  /// Pauses after [minutes], or at the end of this chapter or page.
+  void setSleepTimer({int minutes = 0, bool atPartEnd = false}) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    _sleepMinutes = minutes;
+    _sleepAtPartEnd = atPartEnd;
+    if (minutes > 0) {
+      _sleepTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
+        _sleepMinutes--;
+        if (_sleepMinutes == 0) {
+          timer.cancel();
+          unawaited(pause());
+        }
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
   Future<void> pause() async {
     if (!_isPlaying) return;
     _isPlaying = false;
@@ -1285,7 +1347,7 @@ class PlaybackController extends ChangeNotifier {
     if (_requestedStartIndex != null) {
       await _startRequestedSection();
     } else {
-      if (_duration > Duration.zero && position >= _duration) {
+      if (_duration > Duration.zero && position >= duration) {
         await seek(Duration.zero);
       }
       if (request != _playRequest || !_isPlaying) return;
@@ -1295,34 +1357,71 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> next() async {
-    if ((_isPreparing && _sectionStarts.isEmpty) || _sections.isEmpty) return;
-    final count = _sectionStarts.isEmpty ? _sections.length : _sectionStarts.length;
-    final index = (_activeIndex + 1) % count;
-    await (_sectionStarts.isEmpty
-        ? selectSection(index)
-        : seek(_sectionStarts[index]));
+    await _step(1);
   }
 
   Future<void> previous() async {
-    if ((_isPreparing && _sectionStarts.isEmpty) || _sections.isEmpty) return;
-    final count = _sectionStarts.isEmpty ? _sections.length : _sectionStarts.length;
-    final index = _activeIndex <= 0 ? count - 1 : _activeIndex - 1;
-    await (_sectionStarts.isEmpty
-        ? selectSection(index)
-        : seek(_sectionStarts[index]));
+    await _step(-1);
+  }
+
+  Future<void> _step(int by) async {
+    final loaded = _isPreparing || _sectionStarts.isNotEmpty;
+    final count = loaded ? _documentSectionCount : _sections.length;
+    if (count == 0) return;
+    final index = (_requestedStartIndex ?? _activeIndex) + by;
+    // Before the first sentence is its start; after the last there is nothing.
+    if (index >= count) return;
+    final target = math.max(0, index);
+    await (loaded ? _moveTo(target) : selectSection(target));
   }
 
   Future<void> seek(Duration to) async {
-    if (_isPreparing && _sectionStarts.isEmpty) return;
+    if (_sectionStarts.isEmpty) {
+      if (!_isPreparing) await _seekLoaded(to);
+      return;
+    }
+    if (to >= _skipped) return _seekLoaded(to - _skipped);
+    await _moveTo(
+      math.max(0, _skippedStarts.lastIndexWhere((start) => start <= to)),
+    );
+  }
+
+  void _estimateSkipped() {
+    var seconds = 0.0;
+    var characters = 0;
+    for (final section in _sections.where(_sectionReady)) {
+      seconds += section.duration;
+      characters += section.text.length;
+    }
+    // About fifteen characters a second until some audio has been generated.
+    final pace = seconds > 0 ? seconds / characters : 1 / 15;
+    _skippedStarts = [];
+    _skipped = Duration.zero;
+    for (final section in _sections.take(_firstSection)) {
+      _skippedStarts.add(_skipped);
+      _skipped += Duration(
+        milliseconds:
+            ((_sectionReady(section)
+                        ? section.duration
+                        : section.text.length * pace) *
+                    1000)
+                .round(),
+      );
+    }
+  }
+
+  /// Seeks to a position counted from the start of the playlist.
+  Future<void> _seekLoaded(Duration to) async {
     final request = _playRequest;
     final clamped = to < Duration.zero
         ? Duration.zero
         : to > _duration
         ? _duration
         : to;
-    final index = _sectionStarts.lastIndexWhere((start) => start <= clamped);
-    if (index >= 0 && !_hasPlaybackBuffer(index)) {
-      _requestStart(index, clamped - _sectionStarts[index]);
+    final track = _sectionStarts.lastIndexWhere((start) => start <= clamped);
+    final index = _firstSection + track;
+    if (track >= 0 && !_hasPlaybackBuffer(index)) {
+      _requestStart(index, clamped - _sectionStarts[track]);
       if (_isPlaying) _bufferPause ??= audio.pause();
       notifyListeners();
       return;
@@ -1340,10 +1439,10 @@ class PlaybackController extends ChangeNotifier {
       _position = clamped;
       await audio.seek(clamped);
     } else {
-      final withinSection = clamped - _sectionStarts[index];
+      final withinSection = clamped - _sectionStarts[track];
       _activeIndex = index;
       _position = withinSection;
-      await audio.seekInPlaylist(index, withinSection);
+      await audio.seekInPlaylist(track, withinSection);
     }
     if (request != _playRequest) return;
     if (resume && _isPlaying && _requestedStartIndex == null) {

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vie_app/l10n/strings.dart';
 import 'package:vie_app/screens/player_screen.dart';
+import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/app_theme.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/services/playback.dart';
@@ -41,7 +41,6 @@ void main() {
     await tester.pumpWidget(_wrap(const PlayerScreen(locale: Locale('vi'))));
     for (final label in <String>[
       'Vie',
-      'Đã tạm dừng',
       'Giọng đọc AI',
       '1.00x',
       'Chưa có âm thanh',
@@ -51,22 +50,15 @@ void main() {
     expect(find.text('00:00'), findsNWidgets(2));
     expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
     expect(find.byKey(const Key('reader-examples')), findsNothing);
-    expect(find.byIcon(Icons.outbox_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.copy), findsNothing);
-    expect(find.byIcon(Icons.add), findsNothing);
-    expect(find.byIcon(Icons.delete), findsNothing);
-    final minimize = find.byKey(const Key('player-minimize'));
-    final export = find.byTooltip('Xuất âm thanh');
-    expect(minimize, findsOneWidget);
-    expect(export, findsOneWidget);
-    expect(tester.getCenter(export).dy, tester.getCenter(minimize).dy);
-    expect(
-      tester.getCenter(export).dx,
-      greaterThan(tester.getCenter(minimize).dx),
-    );
+    expect(find.byKey(const Key('player-minimize')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('player-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Xuất âm thanh'), findsOneWidget);
+    expect(find.byKey(const Key('player-edit')), findsNothing);
+    expect(find.byKey(const Key('player-delete')), findsNothing);
   });
 
-  testWidgets('unfinished sections are muted until audio is ready', (
+  testWidgets('all text is readable and the next sentence to play is marked', (
     tester,
   ) async {
     final playback = PlaybackController(
@@ -76,20 +68,20 @@ void main() {
       actions: FakeAudioActions(),
     )..setDocument('Doc', 'Một câu. Hai câu.');
     addTearDown(playback.dispose);
-
+    playback.restoreProgress(0.6);
     await tester.pumpWidget(
       _wrap(PlayerScreen(locale: const Locale('vi'), playback: playback)),
     );
-    final ready = find.text('Một câu.');
-    final pending = find.text('Hai câu.');
-    final muted = Theme.of(tester.element(pending)).colorScheme.outline;
-    expect(tester.widget<Text>(ready).style!.color, muted);
-    expect(tester.widget<Text>(pending).style!.color, muted);
-
-    await playback.generateSection(0);
-    await tester.pump();
-    expect(tester.widget<Text>(ready).style!.color, isNot(muted));
-    expect(tester.widget<Text>(pending).style!.color, muted);
+    for (final text in ['Một câu.', 'Hai câu.']) {
+      expect(
+        tester.widget<Text>(find.text(text)).style!.color,
+        AppPalette.of(tester.element(find.text(text))).ink,
+      );
+    }
+    final next = tester.widget<Container>(
+      find.byKey(const Key('player-section-1')),
+    );
+    expect((next.decoration! as BoxDecoration).color, AppColors.highlight);
   });
 
   testWidgets('player explains how many sections are ready while waiting', (
@@ -139,18 +131,9 @@ void main() {
       playback: playback,
       onEdit: () => edits++,
     )));
-    expect(find.byKey(const Key('player-edit')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('player-edit')));
+    await tapPlayerMenu(tester, 'edit');
     await tester.pump();
     expect(edits, 1);
-  });
-
-  testWidgets('empty player has no edit action', (tester) async {
-    await tester.pumpWidget(_wrap(PlayerScreen(
-      locale: const Locale('vi'),
-      onEdit: () {},
-    )));
-    expect(find.byKey(const Key('player-edit')), findsNothing);
   });
 
   testWidgets('minimize chevron invokes callback', (tester) async {
@@ -180,10 +163,7 @@ void main() {
     ));
     final context = tester.element(find.byType(PlayerScreen));
     expect(Theme.of(context).brightness, Brightness.dark);
-    expect(
-      find.text(AppStrings(const Locale('en')).playbackPaused),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Next sentence'), findsOneWidget);
   });
 
   testWidgets('slider follows the loaded audio through its exact duration',
@@ -261,100 +241,59 @@ void main() {
     expect(playback.isPlaying, isFalse);
   });
 
-  testWidgets('seek buttons follow elapsed and remaining document time',
-      (tester) async {
-    final audio = FakeAudioSink();
+  testWidgets('previous and next move by sentence', (tester) async {
     final playback = PlaybackController(
       synthesis: FakeSynthesisClient(),
-      audio: audio,
+      audio: FakeAudioSink(),
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
     )..setDocument('Doc', 'Một. Hai. Ba.');
     addTearDown(playback.dispose);
     await playback.playDocument();
-    audio.emit(const Duration(seconds: 6));
-    await tester.pumpWidget(_wrap(PlayerScreen(
-      locale: const Locale('vi'),
-      playback: playback,
-    )));
-
-    final forward = find.byKey(const Key('player-forward'));
-    final back = find.byKey(const Key('player-replay'));
-    expect(find.text('−5s'), findsOneWidget);
-    expect(find.text('+15s'), findsOneWidget);
-
-    await tester.tap(forward);
+    await tester.pumpWidget(
+      _wrap(PlayerScreen(locale: const Locale('vi'), playback: playback)),
+    );
+    await tester.tap(find.byKey(const Key('player-next')));
     await tester.pumpAndSettle();
-    expect(audio.playlistSeeks.last, (1, const Duration(seconds: 9)));
-    expect(find.text('00:21'), findsOneWidget);
-
-    audio.emitIndex(2);
-    audio.emit(const Duration(seconds: 8));
+    expect(playback.activeIndex, 1);
+    await tester.tap(find.byKey(const Key('player-previous')));
     await tester.pumpAndSettle();
-    expect(find.text('+4s'), findsOneWidget);
-    await tester.tap(forward);
-    await tester.pumpAndSettle();
-    expect(playback.position, playback.duration);
-    expect(tester.widget<IconButton>(forward).onPressed, isNull);
-
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect(playback.position, const Duration(seconds: 31));
-
-    await playback.seek(const Duration(seconds: 15));
-    await tester.pumpAndSettle();
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect(audio.playlistSeeks.last, (0, const Duration(seconds: 10)));
-
-    await playback.seek(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
-    expect(find.text('−3s'), findsOneWidget);
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect(playback.position, Duration.zero);
-    expect(tester.widget<IconButton>(back).onPressed, isNull);
+    expect(playback.activeIndex, 0);
   });
 
-  testWidgets('Stop selects the first section and Play restarts there', (
+  testWidgets('sleep timer shows the time left and can be turned off', (
     tester,
   ) async {
-    final audio = FakeAudioSink();
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final playback = PlaybackController(
       synthesis: FakeSynthesisClient(),
-      audio: audio,
+      audio: FakeAudioSink(),
       history: FakeHistoryStore(),
       actions: FakeAudioActions(),
-    )..setDocument('Doc', 'Một. Hai. Ba.');
+    )..setDocument('Doc', 'Một. Hai.');
     addTearDown(playback.dispose);
-    await playback.playSection(2);
-    expect(playback.sections.first.audioPath, isEmpty);
-    await tester.pumpWidget(_wrap(PlayerScreen(
-      locale: const Locale('vi'),
-      playback: playback,
-    )));
-    expect(playback.activeIndex, 2);
-
-    await tester.tap(find.byKey(const Key('player-stop')));
-    audio.emit(const Duration(seconds: 7));
-    await tester.pumpAndSettle();
-
-    expect(audio.stopCalls, 1);
-    expect(playback.isPlaying, isFalse);
-    expect(playback.activeIndex, 0);
-    expect(playback.position, Duration.zero);
-    final first = tester.widget<Container>(
-      find.byKey(const Key('player-section-0')),
+    await playback.playDocument();
+    await tester.pumpWidget(
+      _wrap(PlayerScreen(locale: const Locale('vi'), playback: playback)),
     );
-    expect(
-      (first.decoration! as BoxDecoration).color,
-      isNot(AppColors.highlight),
-    );
-
-    await tester.tap(find.byKey(const Key('player-toggle')));
+    final sleep = find.byKey(const Key('player-sleep'));
+    await tester.tap(sleep);
     await tester.pumpAndSettle();
-    expect(playback.activeIndex, 0);
-    expect(playback.isPlaying, isTrue);
+    expect(find.byKey(const Key('player-sleep-end')), findsNothing);
+    await tester.tap(find.byKey(const Key('player-sleep-20')));
+    await tester.pumpAndSettle();
+    expect(find.text("20'"), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text("19'"), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(sleep);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tắt'));
+    await tester.pumpAndSettle();
+    expect(playback.sleepMinutes, isNull);
   });
 
   group('with a real playback controller', () {
@@ -407,14 +346,10 @@ void main() {
       )));
       expect(find.text('Đoạn một.'), findsOneWidget);
       expect(find.text('148 ký tự'), findsNothing);
-      expect(find.byTooltip('Đã tạo'), findsOneWidget);
-      expect(find.byTooltip('Chờ tạo'), findsOneWidget);
       await tester.tap(find.byKey(const Key('player-section-1')));
       await tester.pumpAndSettle();
       expect(find.text('Đoạn hai.'), findsOneWidget);
       expect(find.text('Đoạn một.'), findsOneWidget);
-      expect(find.byTooltip('Đã tạo'), findsNWidgets(2));
-      expect(find.byTooltip('Chờ tạo'), findsNothing);
     });
 
     testWidgets('the spoken section is highlighted after section selection',
@@ -452,10 +387,9 @@ void main() {
         playback: controller,
       )));
 
-      final export = find.byKey(const Key('player-export'));
       expect(find.byKey(const Key('player-share')), findsNothing);
       expect(find.byKey(const Key('player-history')), findsNothing);
-      await tester.tap(export);
+      await tapPlayerMenu(tester, 'export');
       await tester.pumpAndSettle();
       expect(find.text('Toàn bộ âm thanh'), findsOneWidget);
       await tester.tap(find.byKey(const Key('export-files')));
@@ -468,7 +402,7 @@ void main() {
       expect(full.separate, isFalse);
       expect(full.destination, AudioExportDestination.files);
 
-      await tester.tap(export);
+      await tapPlayerMenu(tester, 'export');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('export-format')));
       await tester.pumpAndSettle();

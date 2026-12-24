@@ -25,6 +25,22 @@ class AppStrings {
   String get onlineList => _t('onlineList');
   String get addDocument => _t('addDocument');
   String get add => _t('add');
+  String get closePlayer => _t('closePlayer');
+  String get previousSentence => _t('previousSentence');
+  String get nextSentence => _t('nextSentence');
+  String get readingDisplay => _t('readingDisplay');
+  String get pageColor => _t('pageColor');
+  String get pageWhite => _t('pageWhite');
+  String get pagePaper => _t('pagePaper');
+  String get pageDark => _t('pageDark');
+  String get textSize => _t('textSize');
+  String get sleepTimer => _t('sleepTimer');
+  String get sleepOff => _t('sleepOff');
+  String sleepMinutes(int minutes) =>
+      _t('sleepMinutes').replaceAll('{n}', '$minutes');
+  String get sleepChapterEnd => _t('sleepChapterEnd');
+  String get sleepPageEnd => _t('sleepPageEnd');
+  String get moreActions => _t('moreActions');
   String get newDocument => _t('newDocument');
   String get documentChapters => _vi ? 'Chương' : 'Chapters';
   String get documentPages => _vi ? 'Trang' : 'Pages';
@@ -176,6 +192,8 @@ class AppStrings {
   String get libraryNoText => _t('libraryNoText');
   String get libraryImportError => _t('libraryImportError');
   String get libraryEmpty => _t('libraryEmpty');
+  String deleteDocumentTitle(String title) =>
+      _t('deleteDocumentTitle').replaceAll('{title}', title);
   String get libraryDelete => _t('libraryDelete');
   String get libraryOpen => _t('libraryOpen');
   String get libraryChars => _t('libraryChars');
@@ -380,6 +398,21 @@ const Map<String, String> _enStrings = {
   'onlineList': 'List view',
   'addDocument': 'Add document',
   'add': 'Add',
+  'closePlayer': 'Back',
+  'previousSentence': 'Previous sentence',
+  'nextSentence': 'Next sentence',
+  'readingDisplay': 'Page and text',
+  'pageColor': 'Page colour',
+  'pageWhite': 'White',
+  'pagePaper': 'Paper',
+  'pageDark': 'Dark',
+  'textSize': 'Text size',
+  'sleepTimer': 'Sleep timer',
+  'sleepOff': 'Off',
+  'sleepMinutes': '{n} min',
+  'sleepChapterEnd': 'End of chapter',
+  'sleepPageEnd': 'End of page',
+  'moreActions': 'More',
   'newDocument': 'New document',
   'numberedDocument': 'Document',
   'editDocument': 'Edit document',
@@ -501,6 +534,7 @@ const Map<String, String> _enStrings = {
   'libraryNoText': 'No text found in this file',
   'libraryImportError': 'Could not import this file',
   'libraryEmpty': 'No documents yet',
+  'deleteDocumentTitle': 'Delete “{title}”?',
   'libraryDelete': 'Delete',
   'libraryOpen': 'Open',
   'libraryChars': 'characters',
@@ -679,6 +713,21 @@ const Map<String, String> _viStrings = {
   'onlineList': 'Dạng danh sách',
   'addDocument': 'Thêm tài liệu',
   'add': 'Thêm',
+  'closePlayer': 'Quay lại',
+  'previousSentence': 'Câu trước',
+  'nextSentence': 'Câu sau',
+  'readingDisplay': 'Trang và chữ',
+  'pageColor': 'Màu trang',
+  'pageWhite': 'Trắng',
+  'pagePaper': 'Giấy',
+  'pageDark': 'Tối',
+  'textSize': 'Cỡ chữ',
+  'sleepTimer': 'Hẹn giờ ngủ',
+  'sleepOff': 'Tắt',
+  'sleepMinutes': '{n} phút',
+  'sleepChapterEnd': 'Hết chương',
+  'sleepPageEnd': 'Hết trang',
+  'moreActions': 'Thêm tùy chọn',
   'newDocument': 'Tài liệu mới',
   'numberedDocument': 'Tài liệu',
   'editDocument': 'Sửa tài liệu',
@@ -800,6 +849,7 @@ const Map<String, String> _viStrings = {
   'libraryNoText': 'Không tìm thấy văn bản trong tệp này',
   'libraryImportError': 'Không thể nhập tệp này',
   'libraryEmpty': 'Chưa có tài liệu',
+  'deleteDocumentTitle': 'Xóa “{title}”?',
   'libraryDelete': 'Xóa',
   'libraryOpen': 'Mở',
   'libraryChars': 'ký tự',

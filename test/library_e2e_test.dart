@@ -64,22 +64,18 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    expect(date, findsOneWidget);
     final editor = find.byKey(const Key('reader-editor'));
     expect(editor, findsNothing);
     expect(find.byType(PlayerScreen), findsOneWidget);
-    final heart = find.byKey(const Key('player-heart'));
-    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite)), findsOneWidget);
-    await tester.tap(heart);
+    await tapPlayerMenu(tester, 'heart');
     await tester.pumpAndSettle();
     expect(store.books.single.favorite, isFalse);
-    expect(find.descendant(of: heart, matching: find.byIcon(Icons.favorite_border)), findsOneWidget);
     expect(playback.isPlaying, isFalse);
     expect(find.text(book.title), findsOneWidget);
     expect(find.text(book.text), findsOneWidget);
     expect(find.byKey(const Key('player-toggle')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('player-edit')));
+    await tapPlayerMenu(tester, 'edit');
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(editor).controller!.text, book.text);
     await tester.enterText(editor, 'Nội dung đã sửa.');
@@ -224,7 +220,7 @@ void main() {
         expect(synthesis.calls, [firstPage, secondPage]);
         expect(playback.text, book.text);
 
-        await tester.tap(find.byKey(const Key('player-edit')));
+        await tapPlayerMenu(tester, 'edit');
         await tester.pumpAndSettle();
         final editor = find.byKey(const Key('reader-editor'));
         expect(tester.widget<TextField>(editor).controller!.text, book.text);
@@ -270,18 +266,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('Bookshelf')));
     await tester.pumpAndSettle();
     final document = find.byKey(const Key('library-card-cached'));
-    final export = find.byKey(const Key('player-export'));
-    Finder status(int index, String label) => find.descendant(
-      of: find.byKey(Key('player-section-$index')),
-      matching: find.byTooltip(label),
-    );
+    final more = find.byKey(const Key('player-more'));
 
     await tester.tap(document);
     await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
     expect(find.text('1/2 finished'), findsOneWidget);
-    expect(status(0, 'Generated'), findsOneWidget);
-    expect(status(1, 'Pending'), findsOneWidget);
-    expect(tester.widget<IconButton>(export).onPressed, isNull);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
     expect(playback.isPlaying, isFalse);
     expect(playback.title, 'Cached document');
 
@@ -291,11 +284,7 @@ void main() {
     playback.setDocument('Another document', 'Still playing.');
     await tester.tap(document);
     await tester.pumpAndSettle();
-    expect(find.text('Fully generated'), findsOneWidget);
-    expect(status(1, 'Generated'), findsOneWidget);
-    expect(tester.widget<IconButton>(export).onPressed, isNotNull);
-
-    await tester.tap(export);
+    await tapPlayerMenu(tester, 'export');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-files')));
     await tester.pumpAndSettle();
@@ -387,7 +376,6 @@ void main() {
       final card = find.byKey(Key('library-card-${book.id}'));
       final miniPlayer = find.byKey(const Key('mini-player-bar'));
       final player = find.byType(PlayerScreen);
-      final export = find.byKey(const Key('player-export'));
       final waiting = find.text('Waiting for audio… 0/1 sections ready');
       Finder within(Finder parent, Finder child) =>
           find.descendant(of: parent, matching: child);
@@ -407,13 +395,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(within(player, waiting), findsOneWidget);
       expect(find.byTooltip('Generating'), findsOneWidget);
-      expect(tester.widget<IconButton>(export).onPressed, isNull);
+      expect(playback.canExport, isFalse);
 
       synthesis.release.complete();
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Generated'), findsOneWidget);
-      expect(within(export, find.byIcon(Icons.outbox_outlined)), findsOneWidget);
-      expect(tester.widget<IconButton>(export).onPressed, isNotNull);
+      expect(find.byTooltip('Generating'), findsNothing);
+      expect(playback.canExport, isTrue);
       await tester.tap(find.byKey(const Key('player-minimize')));
       await tester.pumpAndSettle();
       expect(library.books.single.updatedAt, book.updatedAt);

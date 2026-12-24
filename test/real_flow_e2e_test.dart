@@ -112,8 +112,6 @@ void main() {
     expect(date, findsWidgets);
     await tester.tap(find.byKey(const Key('mini-player-bar')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(PlayerScreen), matching: date),
-        findsOneWidget);
     await tester.tap(find.byKey(const Key('player-minimize')));
     await tester.pumpAndSettle();
     final beforeNext = playback.activeIndex;
@@ -124,7 +122,7 @@ void main() {
     // 5. Share the document audio from the player.
     await tester.tap(find.byKey(const Key('mini-player-bar')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('player-export')));
+    await tapPlayerMenu(tester, 'export');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-share')));
     await tester.pumpAndSettle();

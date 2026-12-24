@@ -4,24 +4,42 @@ import 'package:flutter/foundation.dart';
 
 enum NightReadingMode { off, on, system, scheduled }
 
+/// Page colour while Night Reading is off.
+enum ReadingPage { white, paper }
+
 @immutable
 class NightReadingSettings {
   const NightReadingSettings({
     this.mode = NightReadingMode.off,
     this.startMinute = 21 * 60,
     this.endMinute = 6 * 60,
+    this.page,
+    this.textSize = defaultTextSize,
   }) : assert(startMinute >= 0 && startMinute < 1440),
        assert(endMinute >= 0 && endMinute < 1440);
+
+  static const defaultTextSize = 17.0;
+  static const minTextSize = 13.0;
+  static const maxTextSize = 29.0;
 
   final NightReadingMode mode;
   final int startMinute;
   final int endMinute;
 
+  /// Null follows the app theme.
+  final ReadingPage? page;
+  final double textSize;
+
   factory NightReadingSettings.fromJson(Object? json) {
     if (json is! Map) return const NightReadingSettings();
     int minute(Object? value, int fallback) =>
         value is int && value >= 0 && value < 1440 ? value : fallback;
+    final textSize = json['textSize'];
     return NightReadingSettings(
+      page: ReadingPage.values.asNameMap()[json['page']],
+      textSize: textSize is num
+          ? textSize.toDouble().clamp(minTextSize, maxTextSize)
+          : defaultTextSize,
       mode: NightReadingMode.values.firstWhere(
         (mode) => mode.name == json['mode'],
         orElse: () => NightReadingMode.off,
@@ -31,7 +49,9 @@ class NightReadingSettings {
     );
   }
 
-  Map<String, Object> toJson() => {
+  Map<String, Object?> toJson() => {
+    'page': page?.name,
+    'textSize': textSize,
     'mode': mode.name,
     'startMinute': startMinute,
     'endMinute': endMinute,
@@ -41,7 +61,11 @@ class NightReadingSettings {
     NightReadingMode? mode,
     int? startMinute,
     int? endMinute,
+    ReadingPage? page,
+    double? textSize,
   }) => NightReadingSettings(
+    page: page ?? this.page,
+    textSize: textSize ?? this.textSize,
     mode: mode ?? this.mode,
     startMinute: startMinute ?? this.startMinute,
     endMinute: endMinute ?? this.endMinute,
@@ -86,11 +110,14 @@ class NightReadingSettings {
   bool operator ==(Object other) =>
       other is NightReadingSettings &&
       other.mode == mode &&
+      other.page == page &&
+      other.textSize == textSize &&
       other.startMinute == startMinute &&
       other.endMinute == endMinute;
 
   @override
-  int get hashCode => Object.hash(mode, startMinute, endMinute);
+  int get hashCode =>
+      Object.hash(mode, startMinute, endMinute, page, textSize);
 }
 
 class NightReadingController extends ChangeNotifier {
@@ -145,6 +172,21 @@ class NightReadingController extends ChangeNotifier {
     }
     _override = !active;
     _overrideUntil = _settings.nextChangeAfter(_clock());
+    notifyListeners();
+  }
+
+  /// Picks a page colour; null is the dark Night Reading page.
+  void setPage(ReadingPage? page) {
+    if (active != (page == null)) toggle();
+    _setStyle(_settings.copyWith(page: page));
+  }
+
+  void setTextSize(double size) => _setStyle(_settings.copyWith(textSize: size));
+
+  // Unlike [setSettings], this leaves a manual override of the schedule alone.
+  void _setStyle(NightReadingSettings settings) {
+    if (settings == _settings) return;
+    _settings = settings;
     notifyListeners();
   }
 

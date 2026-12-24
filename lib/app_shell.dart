@@ -423,9 +423,8 @@ class _AppShellState extends State<AppShell> {
       );
     }
     unawaited(_openPlayer(book: book));
-    await playback.restoreProgress(book.progress);
-    if (!play || !mounted || playback.text != book.text) return;
-    await playback.resume();
+    playback.restoreProgress(book.progress);
+    if (play) await playback.resume();
   }
 
   LibraryBook? _playingBook(
@@ -441,10 +440,10 @@ class _AppShellState extends State<AppShell> {
     return _libraryStore.findDocument(playback.title, playback.text);
   }
 
-  DateTime? _playingDocumentUpdatedAt({LibraryBook? book}) {
+  DateTime? _playingDocumentUpdatedAt() {
     final playback = widget.playback;
     if (playback == null || !playback.hasDocumentForPlayer) return null;
-    return _playingBook(playback, book)?.updatedAt ??
+    return _playingBook(playback, null)?.updatedAt ??
         playback.history
             .where(
               (entry) =>
@@ -466,6 +465,37 @@ class _AppShellState extends State<AppShell> {
         SnackBar(content: Text(s.documentSaveFailed)),
       );
     }
+  }
+
+  Future<void> _deletePlayingBook(LibraryBook book) async {
+    final s = AppStrings(widget.localeController.value);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.deleteDocumentTitle(book.title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.cancelEdit),
+          ),
+          FilledButton(
+            key: const Key('player-delete-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(s.libraryDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    unawaited(widget.playback?.pause());
+    final player = _playerRoute;
+    if (player is TransitionRoute<void> && player.isCurrent) {
+      Navigator.of(context).pop();
+      // Removing the mini-player while its screen reappears breaks semantics.
+      await player.completed;
+    }
+    await widget.playback?.stop();
+    await _libraryStore.remove(book.id);
   }
 
   void _openPlayerFromNotification() {
@@ -517,7 +547,7 @@ class _AppShellState extends State<AppShell> {
           );
         },
         onOpenVoices: _openVoices,
-        documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
+        onDelete: _deletePlayingBook,
         document: () {
           final player = widget.playback;
           return player == null ? null : _playingBook(player, book);

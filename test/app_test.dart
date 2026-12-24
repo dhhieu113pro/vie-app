@@ -189,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayerScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('player-edit')));
+    await tapPlayerMenu(tester, 'edit');
     await tester.pumpAndSettle();
     expect(find.byType(ReaderScreen), findsOneWidget);
     final editor = find.byKey(const Key('reader-editor'));
@@ -366,6 +366,50 @@ void main() {
 
     final editor = find.byKey(const Key('reader-editor'));
     expect(tester.widget<TextField>(editor).controller!.text, 'A pasted document.');
+  });
+
+  testWidgets('deleting the open book asks first, then closes it', (
+    tester,
+  ) async {
+    final playback = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+    );
+    addTearDown(playback.dispose);
+    final store = LibraryStore(FakeLibraryStorage());
+    await store.add(
+      LibraryBook(
+        id: 'book',
+        title: 'Truyện',
+        author: '',
+        format: 'txt',
+        sourcePath: '',
+        text: 'Câu một.',
+        addedAt: DateTime(2026),
+      ),
+    );
+    await tester.pumpWidget(App(playback: playback, libraryStore: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('library-play-book')));
+    await tester.pumpAndSettle();
+    await tapPlayerMenu(tester, 'delete');
+    await tester.pumpAndSettle();
+    expect(find.text('Xóa “Truyện”?'), findsOneWidget);
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(store.books, hasLength(1));
+    expect(find.byType(PlayerScreen), findsOneWidget);
+
+    await tapPlayerMenu(tester, 'delete');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('player-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(store.books, isEmpty);
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(playback.isPlaying, isFalse);
+    expect(find.byKey(const Key('mini-player-bar')), findsNothing);
   });
 
   testWidgets('a closed book continues from the bookshelf where it stopped', (
