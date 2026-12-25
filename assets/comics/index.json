@@ -2,6 +2,12 @@
   "version": 1,
   "sources": [
     {
+      "id": "peppercarrot",
+      "name": "Pepper & Carrot",
+      "about": "Truyện tranh về cô phù thủy nhỏ và chú mèo",
+      "url": "peppercarrot.json"
+    },
+    {
       "id": "vie",
       "name": "Truyện của Vie",
       "about": "Truyện tranh ngắn, có thể nghe",

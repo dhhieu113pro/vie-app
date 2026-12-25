@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "comics": [
+    {
+      "id": "peppercarrot",
+      "title": "Pepper & Carrot",
+      "author": "David Revoy",
+      "about": "Chuyện phiêu lưu vui nhộn của cô phù thủy nhỏ Pepper và chú mèo Carrot tinh nghịch.",
+      "credit": "© David Revoy, www.peppercarrot.com. Giấy phép Creative Commons Attribution 4.0 (CC BY 4.0).",
+      "cover": "https://www.peppercarrot.com/0_sources/ep01_Potion-of-Flight/low-res/vi_Pepper-and-Carrot_by-David-Revoy_E01P01.jpg",
+      "chapters": {
+        "from": "https://www.peppercarrot.com/vi/webcomics/index.html",
+        "each": "figure.thumbnail figcaption a",
+        "newestFirst": true
+      },
+      "pages": {
+        "each": ".webcomic-page img"
+      }
+    }
+  ]
+}

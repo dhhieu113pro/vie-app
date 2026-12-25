@@ -14,6 +14,7 @@ class AppStrings {
   String get tabComics => _t('tabComics');
   String get comicsFailed => _t('comicsFailed');
   String get comicsEmpty => _t('comicsEmpty');
+  String get comicSiteChanged => _t('comicSiteChanged');
   String get comicRead => _t('comicRead');
   String get comicContinue => _t('comicContinue');
   String get comicLastRead => _t('comicLastRead');
@@ -409,6 +410,7 @@ const Map<String, String> _enStrings = {
   'tabComics': 'Comics',
   'comicsFailed': 'Could not load the comics. Check your internet connection and try again.',
   'comicsEmpty': 'No comics yet',
+  'comicSiteChanged': 'This website has changed, so Vie cannot read it right now. Please try again later.',
   'comicRead': 'Read',
   'comicContinue': 'Continue reading',
   'comicLastRead': 'Last read',
@@ -739,6 +741,7 @@ const Map<String, String> _viStrings = {
   'tabComics': 'Truyện tranh',
   'comicsFailed': 'Không tải được truyện. Hãy kiểm tra kết nối mạng rồi thử lại.',
   'comicsEmpty': 'Chưa có truyện nào',
+  'comicSiteChanged': 'Trang web này đã thay đổi nên Vie chưa đọc được. Vui lòng thử lại sau.',
   'comicRead': 'Đọc truyện',
   'comicContinue': 'Đọc tiếp',
   'comicLastRead': 'Đọc gần nhất',

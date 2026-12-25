@@ -132,10 +132,11 @@ class _LoaderState<T> extends State<_Loader<T>> {
             mainAxisSize: MainAxisSize.min,
             spacing: 12,
             children: [
-              Text(
-                items == null ? widget.s.comicsFailed : widget.s.comicsEmpty,
-                textAlign: TextAlign.center,
-              ),
+              Text(switch (snapshot.error) {
+                null => widget.s.comicsEmpty,
+                ComicSiteChanged() => widget.s.comicSiteChanged,
+                _ => widget.s.comicsFailed,
+              }, textAlign: TextAlign.center),
               FilledButton.icon(
                 key: const Key('comics-retry'),
                 onPressed: () => setState(() {
@@ -179,8 +180,7 @@ class _SourceScreen extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: ValueKey('comic-${comic.id}'),
-              onTap: () =>
-                  _push(context, _ComicScreen(comics, source, comic)),
+              onTap: () => _push(context, _ComicScreen(comics, source, comic)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -197,7 +197,11 @@ class _SourceScreen extends StatelessWidget {
                           style: AppType.labelLg,
                         ),
                         Text(
-                          comics.s.comicChapters(comic.chapters.length),
+                          comic.site == null
+                              ? comics.s.comicChapters(comic.chapters.length)
+                              : comic.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppType.bodySm,
                         ),
                       ],
@@ -242,80 +246,103 @@ class _ComicScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = comics.s;
     final id = '${source.id}/${comic.id}';
-    void read(int index) =>
-        _push(context, _ReaderScreen(comics, comic, id, index));
     return Scaffold(
       appBar: AppBar(title: Text(comic.title)),
-      body: ListenableBuilder(
-        listenable: comics.progress,
-        builder: (context, _) {
-          final last = comic.chapters.indexWhere(
-            (chapter) => chapter.id == comics.progress.chapterOf(id),
-          );
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                spacing: 16,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 96,
-                      height: 128,
-                      child: _Cover(comics, comic),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(comic.title, style: AppType.headlineSm),
-                        if (comic.author.isNotEmpty) Text(comic.author),
-                        Text(s.comicChapters(comic.chapters.length)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (comic.about.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(comic.about),
-                ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                key: const Key('comic-read'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: () => read(last < 0 ? 0 : last),
-                icon: const Icon(Icons.menu_book),
-                label: Text(last < 0 ? s.comicRead : s.comicContinue),
-              ),
-              const SizedBox(height: 16),
-              for (final (index, chapter) in comic.chapters.indexed)
-                ListTile(
-                  key: ValueKey('comic-chapter-${chapter.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(chapter.title),
-                  subtitle: index == last ? Text(s.comicLastRead) : null,
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => read(index),
-                ),
-            ],
-          );
-        },
+      body: _Loader(
+        s: s,
+        load: () => comics.client.chapters(comic),
+        builder: (context, chapters) => _chapters(id, chapters),
       ),
+    );
+  }
+
+  Widget _chapters(String id, List<ComicChapter> chapters) {
+    final s = comics.s;
+    return ListenableBuilder(
+      listenable: comics.progress,
+      builder: (context, _) {
+        void read(int index) => _push(
+          context,
+          _ReaderScreen(comics, comic.title, chapters, id, index),
+        );
+        final last = chapters.indexWhere(
+          (chapter) => chapter.id == comics.progress.chapterOf(id),
+        );
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              spacing: 16,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 96,
+                    height: 128,
+                    child: _Cover(comics, comic),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(comic.title, style: AppType.headlineSm),
+                      if (comic.author.isNotEmpty) Text(comic.author),
+                      Text(s.comicChapters(chapters.length)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (comic.about.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(comic.about),
+              ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const Key('comic-read'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => read(last < 0 ? 0 : last),
+              icon: const Icon(Icons.menu_book),
+              label: Text(last < 0 ? s.comicRead : s.comicContinue),
+            ),
+            const SizedBox(height: 16),
+            for (final (index, chapter) in chapters.indexed)
+              ListTile(
+                key: ValueKey('comic-chapter-${chapter.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(chapter.title),
+                subtitle: index == last ? Text(s.comicLastRead) : null,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => read(index),
+              ),
+            if (comic.credit.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(comic.credit, style: AppType.bodySm),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _ReaderScreen extends StatefulWidget {
-  const _ReaderScreen(this.comics, this.comic, this.id, this.index);
+  const _ReaderScreen(
+    this.comics,
+    this.title,
+    this.chapters,
+    this.id,
+    this.index,
+  );
 
   final _Comics comics;
-  final Comic comic;
+  final String title;
+  final List<ComicChapter> chapters;
   final String id;
   final int index;
 
@@ -326,7 +353,7 @@ class _ReaderScreen extends StatefulWidget {
 class _ReaderScreenState extends State<_ReaderScreen> {
   late int _index = widget.index;
 
-  ComicChapter get _chapter => widget.comic.chapters[_index];
+  ComicChapter get _chapter => widget.chapters[_index];
 
   @override
   void initState() {
@@ -378,7 +405,7 @@ class _ReaderScreenState extends State<_ReaderScreen> {
               itemCount: pages.length + 1,
               itemBuilder: (context, index) {
                 if (index == pages.length) {
-                  final last = _index == widget.comic.chapters.length - 1;
+                  final last = _index == widget.chapters.length - 1;
                   return Padding(
                     padding: const EdgeInsets.all(16),
                     child: last
@@ -394,19 +421,23 @@ class _ReaderScreenState extends State<_ReaderScreen> {
                 final page = pages[index];
                 return Column(
                   children: [
-                    Semantics(
-                      image: true,
-                      label: s.comicPage(index + 1, pages.length),
-                      child: _ComicImage(
-                        widget.comics,
-                        page.image,
-                        fit: BoxFit.fitWidth,
+                    if (page.image case final image?)
+                      Semantics(
+                        image: true,
+                        label: s.comicPage(index + 1, pages.length),
+                        child: _ComicImage(
+                          widget.comics,
+                          image,
+                          fit: BoxFit.fitWidth,
+                        ),
                       ),
-                    ),
                     if (page.text.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(page.text, style: AppType.bodyLg),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Text(page.text, style: AppType.bodyLg),
+                        ),
                       ),
                   ],
                 );
@@ -423,7 +454,7 @@ class _ReaderScreenState extends State<_ReaderScreen> {
                 minimumSize: const Size.fromHeight(48),
               ),
               onPressed: () =>
-                  listen('${widget.comic.title}: ${_chapter.title}', text),
+                  listen('${widget.title}: ${_chapter.title}', text),
               icon: const Icon(Icons.headphones),
               label: Text(s.comicListen),
             ),
@@ -449,7 +480,7 @@ class _ComicImageState extends State<_ComicImage> {
 
   Future<File>? _load() => widget.uri.isScheme('asset')
       ? null
-      : widget.comics.client.file(widget.uri);
+      : widget.comics.client.picture(widget.uri);
 
   Widget _placeholder(Widget child) => SizedBox(
     height: 240,

@@ -13,25 +13,28 @@ import 'package:vie_app/theme/app_theme.dart';
 class _Cache {
   final files = <String, File>{};
 
-  Future<File> call(String url) async =>
+  Future<File> call(String url, {bool fresh = false}) async =>
       files[url] ?? (throw const SocketException('offline'));
 }
 
 const web = 'https://comics.test/list/index.json';
 final base = Uri.parse(web);
 
-Widget app(ComicsClient client, {ComicProgress? progress, ListenToComic? onListen}) =>
-    MaterialApp(
-      theme: AppTheme.light(),
-      home: Scaffold(
-        body: ComicsScreen(
-          locale: const Locale('en'),
-          client: client,
-          progress: progress ?? ComicProgress(null),
-          onListen: onListen,
-        ),
-      ),
-    );
+Widget app(
+  ComicsClient client, {
+  ComicProgress? progress,
+  ListenToComic? onListen,
+}) => MaterialApp(
+  theme: AppTheme.light(),
+  home: Scaffold(
+    body: ComicsScreen(
+      locale: const Locale('en'),
+      client: client,
+      progress: progress ?? ComicProgress(null),
+      onListen: onListen,
+    ),
+  ),
+);
 
 /// A new bundle each time: rootBundle would keep results of an earlier test,
 /// which never complete in the fake time of the next one.
@@ -96,7 +99,7 @@ void main() {
         'version': 1,
         'pages': [
           {'image': '1.png'},
-          {'text': 'no image'},
+          {'image': 'http://img.test/2.png', 'text': 'not secure'},
         ],
       }, base),
       throwsFormatException,
@@ -107,14 +110,67 @@ void main() {
     );
   });
 
+  test('reads the stories, chapters and pages of a website', () {
+    final json = {
+      'version': 1,
+      'comics': {
+        'from': 'https://site.test/list',
+        'each': 'li.story',
+        'credit': 'CC BY',
+        'chapters': {'each': '.chapters a', 'newestFirst': true},
+        'pages': {'each': '.page img, .page p'},
+      },
+    };
+    final page = comicListPage(json, base)!;
+    final story = readComics(json, '''
+      <li class="story"><a href="/fox"><img src="fox.png"></a>
+        <h3><a href="/fox">Little
+          fox</a></h3></li>
+      <li class="story"><a href="https://ads.test/x">Buy</a></li>
+      <li><a href="/about">About</a></li>''', page).single;
+    expect(
+      (story.id, story.title, story.credit),
+      ('/fox', 'Little fox', 'CC BY'),
+    );
+    expect('${story.cover}', 'https://site.test/fox.png');
+
+    final chapters = readChapters(
+      story.site!,
+      '''
+      <div class="chapters"><a href="/fox/2">Two</a><a href="/fox/1">One</a>
+        <a href="/fox/1">One again</a><a href="javascript:x()">Bad</a></div>''',
+    );
+    expect(chapters.map((chapter) => chapter.title), ['One', 'Two']);
+
+    final pages = readPages(
+      '''
+      <p>Menu</p><div class="page"><img src="1.png"><p>Once <b>upon</b></p>
+      <p> </p></div>''',
+      chapters.first.uri,
+      chapters.first.pages!,
+    );
+    expect(pages.length, 2);
+    expect('${pages.first.image}', 'https://site.test/fox/1.png');
+    expect((pages.last.image, pages.last.text), (null, 'Once upon'));
+
+    expect(
+      () => readChapters(story.site!, '<p>New design</p>'),
+      throwsA(isA<ComicSiteChanged>()),
+    );
+  });
+
   test('every comic that comes with the app is complete', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final client = ComicsClient(fetch: _Cache().call);
     for (final source in await client.sources()) {
       for (final comic in await client.comics(source)) {
+        expect(comic.site == null || comic.credit.isNotEmpty, isTrue);
         for (final chapter in comic.chapters) {
           for (final page in await client.pages(chapter)) {
-            expect(File(ComicsClient.assetKey(page.image)).existsSync(), isTrue);
+            expect(
+              File(ComicsClient.assetKey(page.image!)).existsSync(),
+              isTrue,
+            );
           }
         }
       }
@@ -133,7 +189,10 @@ void main() {
         ],
       }),
     );
-    final sources = await ComicsClient(fetch: cache.call, listUrl: web).sources();
+    final sources = await ComicsClient(
+      fetch: cache.call,
+      listUrl: web,
+    ).sources();
     expect(sources.single.uri.toString(), 'https://comics.test/list/new.json');
   });
 
@@ -159,10 +218,7 @@ void main() {
   ) async {
     final heard = <(String, String)>[];
     await tester.pumpWidget(
-      app(
-        bundledOnly(),
-        onListen: (title, text) => heard.add((title, text)),
-      ),
+      app(bundledOnly(), onListen: (title, text) => heard.add((title, text))),
     );
     await settle(tester);
     await tester.tap(find.byKey(const Key('comic-source-vie')));

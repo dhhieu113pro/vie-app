@@ -6,53 +6,82 @@ import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:vie_app/data/comics.dart';
 
+/// Gives the file at an address: from the web when [fresh] and possible,
+/// otherwise as it was loaded before.
+typedef ComicFetch = Future<File> Function(String url, {bool fresh});
+
 /// Loads our comics. Everything opened once stays in the cache, so it can be
 /// opened again without a connection.
 class ComicsClient {
   ComicsClient({
-    Future<File> Function(String url)? fetch,
+    ComicFetch fetch = _download,
     AssetBundle? assets,
     this.listUrl = const String.fromEnvironment(
       'VIE_COMICS_URL',
-      defaultValue:
-          'https://raw.githubusercontent.com/dhhieu113pro/vie-app/main/assets/comics/index.json',
+      defaultValue: 'https://raw.githubusercontent.com/dhhieu113pro/vie-app/main/assets/comics/index.json',
     ),
-  }) : _fetch = fetch ?? DefaultCacheManager().getSingleFile,
+  }) : _fetch = fetch,
        _assets = assets ?? rootBundle;
 
   /// The list that came with the app, for when ours cannot be reached.
   static final bundledList = Uri.parse('asset:///assets/comics/index.json');
 
-  final Future<File> Function(String url) _fetch;
+  final ComicFetch _fetch;
   final AssetBundle _assets;
   final String listUrl;
 
-  /// A cached file is returned at once and refreshed for the next time.
-  Future<File> file(Uri uri) => _fetch('$uri');
+  static Future<File> _download(String url, {bool fresh = false}) async {
+    final cache = DefaultCacheManager();
+    if (fresh) {
+      try {
+        final file = cache.downloadFile(url);
+        return (await file.timeout(const Duration(seconds: 10))).file;
+      } on Object {
+        // Use what was loaded before.
+      }
+    }
+    return cache.getSingleFile(url);
+  }
+
+  Future<File> picture(Uri uri) => _fetch('$uri');
 
   static String assetKey(Uri uri) => uri.path.substring(1);
 
-  Future<Object?> _json(Uri uri) async => jsonDecode(
-    uri.isScheme('asset')
-        ? await _assets.loadString(assetKey(uri))
-        : await (await file(uri)).readAsString(),
-  );
+  Future<String> _text(Uri uri) async => uri.isScheme('asset')
+      ? _assets.loadString(assetKey(uri))
+      : (await _fetch('$uri', fresh: true)).readAsString();
+
+  Future<Object?> _json(Uri uri) async => jsonDecode(await _text(uri));
 
   Future<List<ComicSource>> sources() async {
     try {
       final uri = Uri.parse(listUrl);
-      final json = await _json(uri).timeout(const Duration(seconds: 10));
+      final json = await _json(uri).timeout(const Duration(seconds: 15));
       return parseComicSources(json, uri);
     } on Object {
       return parseComicSources(await _json(bundledList), bundledList);
     }
   }
 
-  Future<List<Comic>> comics(ComicSource source) async =>
-      parseComics(await _json(source.uri), source.uri);
+  Future<List<Comic>> comics(ComicSource source) async {
+    final json = await _json(source.uri);
+    final page = comicListPage(json, source.uri);
+    return page == null
+        ? parseComics(json, source.uri)
+        : readComics(json, await _text(page), page);
+  }
+
+  Future<List<ComicChapter>> chapters(Comic comic) async =>
+      switch (comic.site) {
+        final site? => readChapters(site, await _text(site.from)),
+        null => comic.chapters,
+      };
 
   Future<List<ComicPage>> pages(ComicChapter chapter) async =>
-      parseComicPages(await _json(chapter.uri), chapter.uri);
+      switch (chapter.pages) {
+        final each? => readPages(await _text(chapter.uri), chapter.uri, each),
+        null => parseComicPages(await _json(chapter.uri), chapter.uri),
+      };
 }
 
 /// The last chapter opened of each comic.

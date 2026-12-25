@@ -110,7 +110,9 @@ void main() {
       actions: FakeAudioActions(),
     );
     addTearDown(playback.dispose);
-    final comics = ComicsClient(fetch: (_) => throw StateError('offline'));
+    final comics = ComicsClient(
+      fetch: (_, {fresh = false}) => throw StateError('offline'),
+    );
     await tester.pumpWidget(App(playback: playback, comicsClient: comics));
 
     final miniPlayer = find.byType(MiniPlayer);
