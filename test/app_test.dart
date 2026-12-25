@@ -20,12 +20,14 @@ import 'package:vie_app/widgets/vie_logo.dart';
 import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/cit_playback.dart';
+import 'package:vie_app/services/comics.dart';
 import 'package:vie_app/services/online_catalog.dart';
 
 import 'support/fakes.dart';
 
 const tabLabels = [
   'Kệ sách',
+  'Truyện tranh',
   if (AppShell.onlineTabEnabled) 'Cộng đồng',
   'Giọng đọc',
   'Cài đặt',
@@ -108,12 +110,14 @@ void main() {
       actions: FakeAudioActions(),
     );
     addTearDown(playback.dispose);
-    await tester.pumpWidget(App(playback: playback));
+    final comics = ComicsClient(fetch: (_) => throw StateError('offline'));
+    await tester.pumpWidget(App(playback: playback, comicsClient: comics));
 
     final miniPlayer = find.byType(MiniPlayer);
     for (final tab in tabLabels) {
       await tester.tap(find.byKey(ValueKey(tab)));
-      await tester.pumpAndSettle();
+      // Not pumpAndSettle: Comics shows a spinner while it loads its list.
+      await tester.pump();
       expect(miniPlayer, findsNothing);
     }
 

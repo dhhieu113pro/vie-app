@@ -46,6 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final label in [
       'Bookshelf',
+      'Comics',
       if (AppShell.onlineTabEnabled) 'Community',
       'Settings',
     ]) {

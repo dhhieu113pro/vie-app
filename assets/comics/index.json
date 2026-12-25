@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "vie",
+      "name": "Truyện của Vie",
+      "about": "Truyện tranh ngắn, có thể nghe",
+      "url": "vie.json"
+    }
+  ]
+}

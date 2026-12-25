@@ -11,6 +11,22 @@ class AppStrings {
   String _t(String key) => (_vi ? _viStrings : _enStrings)[key] ?? key;
 
   String get tabLibrary => _t('tabLibrary');
+  String get tabComics => _t('tabComics');
+  String get comicsFailed => _t('comicsFailed');
+  String get comicsEmpty => _t('comicsEmpty');
+  String get comicRead => _t('comicRead');
+  String get comicContinue => _t('comicContinue');
+  String get comicLastRead => _t('comicLastRead');
+  String get comicListen => _t('comicListen');
+  String get comicNext => _t('comicNext');
+  String get comicEnd => _t('comicEnd');
+  String comicChapters(int count) {
+    if (_vi) return '$count chương';
+    return count == 1 ? '1 chapter' : '$count chapters';
+  }
+
+  String comicPage(int page, int count) =>
+      _vi ? 'Trang $page trên $count' : 'Page $page of $count';
   String get tabSearch => _t('tabSearch');
   String get onlineLoadFailed => _t('onlineLoadFailed');
   String get onlineRetry => _t('onlineRetry');
@@ -390,6 +406,15 @@ const Map<String, String> _enStrings = {
   'engineOffline': '$appName engine is offline',
   'startEngine': 'Start',
   'tabLibrary': 'Bookshelf',
+  'tabComics': 'Comics',
+  'comicsFailed': 'Could not load the comics. Check your internet connection and try again.',
+  'comicsEmpty': 'No comics yet',
+  'comicRead': 'Read',
+  'comicContinue': 'Continue reading',
+  'comicLastRead': 'Last read',
+  'comicListen': 'Listen',
+  'comicNext': 'Next chapter',
+  'comicEnd': 'You have reached the last chapter',
   'tabSearch': 'Community',
   'onlineLoadFailed': 'Failed to load online documents',
   'onlineRetry': 'Retry',
@@ -711,6 +736,15 @@ const Map<String, String> _viStrings = {
   'engineOffline': 'Bộ máy $appName đang tắt',
   'startEngine': 'Khởi động',
   'tabLibrary': 'Kệ sách',
+  'tabComics': 'Truyện tranh',
+  'comicsFailed': 'Không tải được truyện. Hãy kiểm tra kết nối mạng rồi thử lại.',
+  'comicsEmpty': 'Chưa có truyện nào',
+  'comicRead': 'Đọc truyện',
+  'comicContinue': 'Đọc tiếp',
+  'comicLastRead': 'Đọc gần nhất',
+  'comicListen': 'Nghe',
+  'comicNext': 'Chương sau',
+  'comicEnd': 'Bạn đã đọc đến chương cuối',
   'tabSearch': 'Cộng đồng',
   'onlineLoadFailed': 'Không tải được tài liệu trực tuyến',
   'onlineRetry': 'Thử lại',

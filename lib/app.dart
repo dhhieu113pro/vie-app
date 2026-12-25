@@ -11,6 +11,7 @@ import 'package:vie_app/services/library_store.dart';
 import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/night_reading.dart';
 import 'package:vie_app/services/online_catalog.dart';
+import 'package:vie_app/services/comics.dart';
 import 'package:vie_app/services/playback.dart';
 import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
@@ -35,6 +36,7 @@ class App extends StatefulWidget {
     this.storage,
     this.preferences,
     this.onlineCatalogClient,
+    this.comicsClient,
   });
 
   final SetupStore? setupStore;
@@ -50,6 +52,7 @@ class App extends StatefulWidget {
   final AppStorage? storage;
   final AppPreferences? preferences;
   final OnlineCatalogClient? onlineCatalogClient;
+  final ComicsClient? comicsClient;
 
   @override
   State<App> createState() => _AppState();
@@ -158,6 +161,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             loadEngines: widget.loadEngines,
             storage: widget.storage,
             onlineCatalogClient: widget.onlineCatalogClient,
+            comicsClient: widget.comicsClient,
           ),
         );
       },

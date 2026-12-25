@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "comics": [
+    {
+      "id": "cao-nho",
+      "title": "Cáo nhỏ và mặt trăng",
+      "author": "Vie",
+      "about": "Truyện mẫu: một chú cáo nhỏ muốn chạm vào mặt trăng.",
+      "cover": "cao-nho/1-1.png",
+      "chapters": [
+        { "id": "1", "title": "Chương 1: Ngọn đồi", "url": "cao-nho/1.json" },
+        { "id": "2", "title": "Chương 2: Mặt hồ", "url": "cao-nho/2.json" }
+      ]
+    }
+  ]
+}

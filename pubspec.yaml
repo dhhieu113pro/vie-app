@@ -44,6 +44,8 @@ flutter:
     - assets/voices/kokoro/
     - assets/onboarding/
     - assets/licenses/
+    - assets/comics/
+    - assets/comics/cao-nho/
   fonts:
     - family: Be Vietnam Pro
       fonts:

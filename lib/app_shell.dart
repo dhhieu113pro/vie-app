@@ -28,6 +28,8 @@ import 'package:vie_app/services/model_download.dart';
 import 'package:vie_app/services/online_audio_player.dart';
 import 'package:vie_app/services/online_catalog.dart';
 import 'package:vie_app/services/playback.dart';
+import 'package:vie_app/services/comics.dart';
+import 'package:vie_app/screens/comics_screen.dart';
 import 'package:vie_app/services/playback_notification_launch.dart';
 import 'package:vie_app/services/setup_store.dart';
 import 'package:vie_app/services/voice_clone.dart';
@@ -59,6 +61,7 @@ class AppShell extends StatefulWidget {
     this.loadEngines,
     this.storage,
     this.onlineCatalogClient,
+    this.comicsClient,
   });
 
   final LocaleController localeController;
@@ -75,6 +78,7 @@ class AppShell extends StatefulWidget {
   final Future<EngineCatalog> Function()? loadEngines;
   final AppStorage? storage;
   final OnlineCatalogClient? onlineCatalogClient;
+  final ComicsClient? comicsClient;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -95,6 +99,13 @@ class _AppShellState extends State<AppShell> {
   late final LibraryStore _libraryStore =
       widget.libraryStore ?? LibraryStore(null);
   late final OnlineAudioPlayer _onlinePlayer = OnlineAudioPlayer();
+  late final ComicsClient _comics = widget.comicsClient ?? ComicsClient();
+  late final ComicProgress _comicProgress = ComicProgress(
+    switch (widget.storage?.support) {
+      final support? => File('${support.path}/comics-progress.json'),
+      null => null,
+    },
+  );
   Object? _savedPlace;
 
   @override
@@ -111,6 +122,7 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_libraryStore.load());
+      unawaited(_comicProgress.loaded);
       if (Platform.isAndroid) _openPendingDownload();
     });
   }
@@ -134,6 +146,7 @@ class _AppShellState extends State<AppShell> {
     widget.playbackNotificationLaunch?.listen(null);
     if (Platform.isAndroid) AndroidEngineDownloadClient.listen();
     if (AppShell.onlineTabEnabled) _onlinePlayer.dispose();
+    _comicProgress.dispose();
     super.dispose();
   }
 
@@ -414,6 +427,18 @@ class _AppShellState extends State<AppShell> {
     }
     return true;
   }
+
+  void _listenToComic(String title, String text) => _playDocument(
+    LibraryBook(
+      id: '',
+      title: title,
+      author: '',
+      format: 'txt',
+      sourcePath: '',
+      text: text,
+      addedAt: DateTime.now(),
+    ),
+  );
 
   void _playDocument(LibraryBook book) => _openDocument(book, play: true);
 
@@ -930,6 +955,7 @@ class _AppShellState extends State<AppShell> {
     final locale = widget.localeController.value;
     final tabs = [
       (Icons.local_library, s.tabLibrary),
+      (Icons.auto_stories, s.tabComics),
       if (AppShell.onlineTabEnabled) (Icons.public, s.tabSearch),
       (Icons.record_voice_over_outlined, s.tabVoices),
       (Icons.settings, s.tabSettings),
@@ -966,6 +992,16 @@ class _AppShellState extends State<AppShell> {
                         onPlayDocument: playback == null ? null : _playDocument,
                         playback: playback,
                       ),
+                      // Loads our list only when the tab is opened.
+                      if (_index == 1)
+                        ComicsScreen(
+                          locale: locale,
+                          client: _comics,
+                          progress: _comicProgress,
+                          onListen: playback == null ? null : _listenToComic,
+                        )
+                      else
+                        const SizedBox.shrink(),
                       if (AppShell.onlineTabEnabled)
                         OnlineScreen(
                           locale: locale,
