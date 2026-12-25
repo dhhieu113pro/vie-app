@@ -716,7 +716,7 @@ void main() {
           final progress = c.documentProgress!;
           await c.stop();
           c.setDocument('Doc', text, part: parts.first, documentParts: parts);
-          await c.restoreProgress(progress);
+          c.restoreProgress(progress);
           expect((c.documentPart, c.activeIndex), (part, sentence));
         }
       }
@@ -740,36 +740,117 @@ void main() {
       expect(c.documentProgress, 1);
     });
 
-    test('a voice without saved audio does not wait for skipped text', () async {
-      final c = controller(FakeSynthesisClient(), FakeAudioSink())
-        ..setDocument('Doc', text);
-      await c.playDocument(startAt: 3);
+    test('resuming speaks the saved sentence before generating others', () async {
+      final synthesis = FakeSynthesisClient();
+      final audio = FakeAudioSink();
+      final c = controller(synthesis, audio)..setDocument('Doc', text);
+      await c.playDocument(startAt: 2);
       final place = c.documentProgress!;
       c.setDocument('Another', 'Khác.');
       c.setDocument('Doc', text);
-      await c.restoreProgress(place);
-      expect(c.activeIndex, 0);
-
-      // The saved place stands until playback reaches it.
-      await c.playDocument();
-      expect(c.documentProgress, isNull);
-      await c.playDocument(startAt: 3);
-      expect(c.documentProgress, place);
-      await c.playDocument();
-      expect(c.documentProgress, 0);
+      synthesis.calls.clear();
+      c.restoreProgress(place);
+      await c.resume();
+      expect(c.activeIndex, 2);
+      expect(synthesis.calls, ['Năm sáu.', 'Bảy tám.', 'Một hai.', 'Ba bốn.']);
+      expect(audio.playlists.last, hasLength(2));
+      expect(c.canExport, isTrue);
     });
 
-    test('changing the voice keeps the place', () async {
+    test('a place in the middle keeps the whole timeline', () async {
+      final audio = FakeAudioSink();
+      final c = controller(FakeSynthesisClient(), audio)
+        ..setDocument('Doc', text);
+      await c.playDocument(startAt: 2);
+      expect(c.position, greaterThan(Duration.zero));
+      expect(c.duration, c.position + const Duration(seconds: 24));
+
+      audio.emitIndex(1);
+      audio.emit(const Duration(seconds: 3));
+      await pumpEventQueue();
+      expect(c.activeIndex, 3);
+      expect(c.position, c.duration - const Duration(seconds: 9));
+
+      await c.previous();
+      expect(c.activeIndex, 2);
+      expect(audio.playlistSeeks.last, (0, Duration.zero));
+      await c.previous();
+      expect(c.activeIndex, 1);
+      expect(c.isPlaying, isTrue);
+      expect(audio.playlists.last, hasLength(4));
+      await c.pause();
+      await c.seek(Duration.zero);
+      expect((c.activeIndex, c.isPlaying), (0, false));
+      await c.previous();
+      expect(c.activeIndex, 0);
+    });
+
+    test('next stops at the last sentence instead of starting over', () async {
+      final c = controller(FakeSynthesisClient(), FakeAudioSink())
+        ..setDocument('Doc', text);
+      await c.playDocument(startAt: 3);
+      await c.next();
+      expect(c.activeIndex, 3);
+    });
+
+    test('changing the voice or speed keeps the place', () async {
       final c = controller(FakeSynthesisClient(), FakeAudioSink())
         ..setDocument('Doc', text);
       await c.playDocument(startAt: 2);
-      final place = c.documentProgress!;
       c.setVoice(id: 'other', name: 'Khác');
-      await c.playDocument();
-      expect(c.documentProgress, isNull);
-      await c.playDocument(startAt: 2);
-      expect(c.documentProgress, place);
+      expect(c.activeIndex, 2);
+      c.setSpeed(1.5);
+      expect(c.activeIndex, 2);
+      await c.resume();
+      expect((c.activeIndex, c.isPlaying), (2, true));
     });
+
+    test('sleeping at the end of a chapter waits at the next one', () async {
+      final audio = FakeAudioSink();
+      final c = controller(FakeSynthesisClient(), audio)
+        ..setDocument('Doc', text, part: parts.first, documentParts: parts);
+      await c.playDocument(startAt: 1);
+      c.setSleepTimer(atPartEnd: true);
+      audio.emitCompleted();
+      await pumpEventQueue();
+      expect(c.sleepAtPartEnd, isFalse);
+      expect((c.documentPart, c.isPlaying), (parts.last, false));
+      await c.resume();
+      expect(c.active!.text, 'Năm sáu.');
+    });
+
+    test('jumping ahead drops the sentences in between', () async {
+      final synthesis = _GatedSections(['Ba bốn.', 'Bảy tám.']);
+      final audio = FakeAudioSink();
+      final c = controller(synthesis, audio)..setDocument('Doc', text);
+      final reading = c.playDocument();
+      await synthesis.started('Ba bốn.');
+      final jump = c.playDocument(startAt: 3);
+      await synthesis.started('Bảy tám.');
+      synthesis.release('Bảy tám.');
+      await pumpEventQueue();
+      expect((c.activeIndex, c.isPlaying), (3, true));
+      expect(audio.playlists.last, hasLength(1));
+      synthesis.release('Ba bốn.');
+      await Future.wait([reading, jump]);
+      expect(c.activeIndex, 3);
+      expect(c.sections.every((s) => s.state == 'ready'), isTrue);
+    });
+
+    testWidgets('the sleep timer pauses once', (tester) async {
+      final c = controller(FakeSynthesisClient(), FakeAudioSink())
+        ..setDocument('Doc', text);
+      await c.playDocument();
+      c.setSleepTimer(minutes: 10);
+      await tester.pump(const Duration(minutes: 9));
+      expect((c.sleepMinutes, c.isPlaying), (1, true));
+      await tester.pump(const Duration(minutes: 1));
+      expect((c.sleepMinutes, c.isPlaying), (null, false));
+      await c.resume();
+      await tester.pump(const Duration(minutes: 20));
+      expect(c.isPlaying, isTrue);
+    });
+
   });
 }
 

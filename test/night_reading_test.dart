@@ -91,6 +91,89 @@ void main() {
     expect(restored.theme, ThemeMode.light);
   });
 
+  test('page colour and text size survive a restart', () async {
+    final dir = await Directory.systemTemp.createTemp('vie-page-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/preferences.json');
+    final prefs = await AppPreferences.load(file);
+    await prefs.save(prefs.locale, prefs.theme, prefs.speed,
+        prefs.paragraphPauseSeconds,
+        nightReading: scheduled.copyWith(page: ReadingPage.white, textSize: 21));
+    final restored = (await AppPreferences.load(file)).nightReading;
+    expect((restored.page, restored.textSize), (ReadingPage.white, 21));
+    await file.writeAsString('{"nightReading":{"page":"pink","textSize":900}}');
+    final damaged = (await AppPreferences.load(file)).nightReading;
+    expect((damaged.page, damaged.textSize), (null, 29));
+  });
+
+  test('changing the text size keeps a manual override of the schedule', () {
+    final controller = NightReadingController(
+      settings: const NightReadingSettings(mode: NightReadingMode.system),
+      systemDark: true,
+      automatic: false,
+    );
+    addTearDown(controller.dispose);
+    controller.setPage(ReadingPage.paper);
+    expect(controller.active, isFalse);
+    controller.setTextSize(23);
+    expect(controller.active, isFalse);
+    expect(controller.settings.mode, NightReadingMode.system);
+  });
+
+  testWidgets('page colour and text size change the whole player', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = NightReadingController(
+      settings: const NightReadingSettings(),
+      systemDark: false,
+    );
+    final playback = PlaybackController(
+      synthesis: FakeSynthesisClient(),
+      audio: FakeAudioSink(),
+      history: FakeHistoryStore(),
+      actions: FakeAudioActions(),
+    )..setDocument('Sample', 'The room is quiet.');
+    addTearDown(playback.dispose);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      builder: (_, child) => NightReadingScope(
+        controller: controller,
+        locale: const Locale('en'),
+        child: child!,
+      ),
+      home: PlayerScreen(locale: const Locale('en'), playback: playback),
+    ));
+    final sentence = find.text('The room is quiet.');
+    ThemeData page() => Theme.of(tester.element(sentence));
+    expect(page().brightness, Brightness.dark);
+
+    await tester.tap(find.byKey(const Key('reading-display')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('reading-page-white')));
+    await tester.pumpAndSettle();
+    expect(page().scaffoldBackgroundColor, Colors.white);
+    await tester.tap(find.byKey(const Key('reading-page-paper')));
+    await tester.pumpAndSettle();
+    expect(page().scaffoldBackgroundColor, AppTheme.light().scaffoldBackgroundColor);
+    await tester.tap(find.byKey(const Key('reading-page-dark')));
+    await tester.pumpAndSettle();
+    expect(page().scaffoldBackgroundColor, NightReadingSurface.canvas);
+    expect(controller.active, isTrue);
+
+    final before = tester.widget<Text>(sentence).style!.fontSize!;
+    await tester.drag(
+      find.byKey(const Key('reading-text-size')),
+      const Offset(80, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(sentence).style!.fontSize, greaterThan(before));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('moon stays on each route and changes only the reading surface', (tester) async {
     final controller = NightReadingController(
       settings: const NightReadingSettings(),

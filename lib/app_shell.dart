@@ -36,6 +36,8 @@ import 'package:vie_app/theme/app_theme.dart';
 import 'package:vie_app/theme/app_palette.dart';
 import 'package:vie_app/theme/design_tokens.dart';
 import 'package:vie_app/widgets/mini_player.dart';
+import 'package:vie_app/widgets/night_reading.dart';
+import 'package:vie_app/widgets/voice_panel_header.dart';
 
 /// App navigation with a persistent mini-player above the tab bar.
 class AppShell extends StatefulWidget {
@@ -320,30 +322,34 @@ class _AppShellState extends State<AppShell> {
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           children: [
-            for (final (action, key, icon, label) in [
+            for (final (action, key, icon, label, hint) in [
               (
                 _DocumentAction.importFile,
                 'import-file',
                 Icons.file_open_outlined,
                 s.importFile,
+                s.importFileHint,
               ),
               (
                 _DocumentAction.paste,
                 'paste-text',
                 Icons.content_paste,
                 s.pasteText,
+                s.pasteTextHint,
               ),
               (
                 _DocumentAction.create,
                 'new-document',
-                Icons.note_add_outlined,
-                s.newDocument,
+                Icons.edit_note,
+                s.writeText,
+                s.writeTextHint,
               ),
             ])
               ListTile(
                 key: Key('add-$key'),
                 leading: Icon(icon),
                 title: Text(label),
+                subtitle: Text(hint),
                 onTap: () => Navigator.of(context).pop(action),
               ),
           ],
@@ -380,7 +386,15 @@ class _AppShellState extends State<AppShell> {
   Future<void> _pasteDocument() async {
     final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
     if (!mounted) return;
-    await _openEditor(draft: (title: '', text: clipboard?.text ?? ''));
+    final text = clipboard?.text ?? '';
+    if (text.trim().isEmpty) {
+      final s = AppStrings(widget.localeController.value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.nothingToPaste)),
+      );
+      return;
+    }
+    await _openEditor(draft: (title: '', text: text));
   }
 
   Future<bool> _prepareExample(LibraryBook book) async {
@@ -423,9 +437,8 @@ class _AppShellState extends State<AppShell> {
       );
     }
     unawaited(_openPlayer(book: book));
-    await playback.restoreProgress(book.progress);
-    if (!play || !mounted || playback.text != book.text) return;
-    await playback.resume();
+    playback.restoreProgress(book.progress);
+    if (play) await playback.resume();
   }
 
   LibraryBook? _playingBook(
@@ -441,10 +454,10 @@ class _AppShellState extends State<AppShell> {
     return _libraryStore.findDocument(playback.title, playback.text);
   }
 
-  DateTime? _playingDocumentUpdatedAt({LibraryBook? book}) {
+  DateTime? _playingDocumentUpdatedAt() {
     final playback = widget.playback;
     if (playback == null || !playback.hasDocumentForPlayer) return null;
-    return _playingBook(playback, book)?.updatedAt ??
+    return _playingBook(playback, null)?.updatedAt ??
         playback.history
             .where(
               (entry) =>
@@ -466,6 +479,37 @@ class _AppShellState extends State<AppShell> {
         SnackBar(content: Text(s.documentSaveFailed)),
       );
     }
+  }
+
+  Future<void> _deletePlayingBook(LibraryBook book) async {
+    final s = AppStrings(widget.localeController.value);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.deleteDocumentTitle(book.title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.cancelEdit),
+          ),
+          FilledButton(
+            key: const Key('player-delete-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(s.libraryDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    unawaited(widget.playback?.pause());
+    final player = _playerRoute;
+    if (player is TransitionRoute<void> && player.isCurrent) {
+      Navigator.of(context).pop();
+      // Removing the mini-player while its screen reappears breaks semantics.
+      await player.completed;
+    }
+    await widget.playback?.stop();
+    await _libraryStore.remove(book.id);
   }
 
   void _openPlayerFromNotification() {
@@ -516,8 +560,8 @@ class _AppShellState extends State<AppShell> {
             returnToPlayer: true,
           );
         },
-        onOpenVoices: _openVoices,
-        documentUpdatedAt: () => _playingDocumentUpdatedAt(book: book),
+        onOpenVoices: _openVoicePanel,
+        onDelete: _deletePlayingBook,
         document: () {
           final player = widget.playback;
           return player == null ? null : _playingBook(player, book);
@@ -646,10 +690,47 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  void _openVoices() {
+  /// Reading that the voice panel interrupted and picks up when it closes.
+  bool _resumeReading = false;
+
+  void _changeReading(VoidCallback change) {
+    final playback = widget.playback!;
+    final wasPlaying = playback.isPlaying;
+    change();
+    if (wasPlaying && !playback.isPlaying) _resumeReading = true;
+  }
+
+  /// Changes the voice or speed without leaving the page being read.
+  Future<void> _openVoicePanel() async {
+    final playback = widget.playback;
+    if (playback == null || playback.isSwitchingEngine) return;
+    _resumeReading = false;
+    final sleepTimer = playback.sleepMinutes != null;
+    final more = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.75,
+        child: NightReadingSurface(
+          usePage: true,
+          child: _voicePicker(
+            onSelected: () => Navigator.of(context).pop(),
+            onMore: () => Navigator.of(context).pop(true),
+          ),
+        ),
+      ),
+    );
+    if (more == true && mounted) await _openVoices();
+    final sleptMeanwhile = sleepTimer && playback.sleepMinutes == null;
+    if (_resumeReading && !sleptMeanwhile && mounted) await playback.resume();
+  }
+
+  Future<void> _openVoices() async {
     final playback = widget.playback;
     if (playback?.isSwitchingEngine == true) return;
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) =>
             _voicePicker(onSelected: () => Navigator.of(context).pop()),
@@ -657,7 +738,8 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _voicePicker({VoidCallback? onSelected}) {
+  /// With [onMore] this is the reader's quick panel.
+  Widget _voicePicker({VoidCallback? onSelected, VoidCallback? onMore}) {
     final playback = widget.playback;
     return ListenableBuilder(
       listenable: Listenable.merge([playback]),
@@ -666,13 +748,25 @@ class _AppShellState extends State<AppShell> {
         return VoiceListScreen(
           key: ValueKey(engine),
           locale: widget.localeController.value,
+          panelHeader: onMore == null
+              ? null
+              : VoicePanelHeader(
+                  strings: AppStrings(widget.localeController.value),
+                  playback: playback!,
+                  onSpeed: (speed) =>
+                      _changeReading(() => playback.setSpeed(speed)),
+                  onMore: onMore,
+                ),
           showBack: onSelected != null,
           selectedVoiceId: playback?.selectedVoiceId,
           engine: engine,
           isSwitchingEngine: playback?.isSwitchingEngine ?? false,
           onSelectEngine: playback?.loadReaderEngine == null
               ? null
-              : _selectReaderEngine,
+              : (engine) {
+                  if (playback!.isPlaying) _resumeReading = true;
+                  unawaited(_selectReaderEngine(engine));
+                },
           loadVoices: widget.loadVoices,
           loadPreview: playback == null || playback.isSwitchingEngine
               ? null
@@ -687,17 +781,20 @@ class _AppShellState extends State<AppShell> {
                   return audio.localPath;
                 },
           beforePreview: () async {
+            if (playback?.isPlaying == true) _resumeReading = true;
             await playback?.pause();
             if (AppShell.onlineTabEnabled) await _onlinePlayer.pause();
           },
           onSelectVoice: playback == null || playback.isSwitchingEngine
               ? null
               : (voice) {
-                  playback.setVoice(
-                    id: voice.id,
-                    name: voice.name,
-                    avatarAsset: voice.avatarAsset,
-                    avatarFile: voice.avatarFile,
+                  _changeReading(
+                    () => playback.setVoice(
+                      id: voice.id,
+                      name: voice.name,
+                      avatarAsset: voice.avatarAsset,
+                      avatarFile: voice.avatarFile,
+                    ),
                   );
                   onSelected?.call();
                 },

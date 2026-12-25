@@ -68,11 +68,26 @@ class NightReadingTitle extends StatelessWidget {
   }
 }
 
-/// Only the scrollable reading surface receives this palette.
+/// Gives a reading surface the Night Reading palette, or with [usePage] the
+/// page colour chosen for the player.
 class NightReadingSurface extends StatelessWidget {
-  const NightReadingSurface({super.key, required this.child});
+  const NightReadingSurface({
+    super.key,
+    this.usePage = false,
+    required this.child,
+  });
 
+  final bool usePage;
   final Widget child;
+
+  /// The visible page colour; null is dark.
+  static ReadingPage? pageOf(BuildContext context) {
+    if (enabled(context)) return null;
+    return NightReadingScope.of(context)?.notifier?.settings.page ??
+        (Theme.of(context).brightness == Brightness.dark
+            ? null
+            : ReadingPage.paper);
+  }
 
   static const canvas = Color(0xFF0D0C0B);
   static const ink = Color(0xFFE5D7C3);
@@ -85,10 +100,22 @@ class NightReadingSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = enabled(context);
-    final regular = Theme.of(context);
+    final page = usePage && !active
+        ? NightReadingScope.of(context)?.notifier?.settings.page
+        : null;
+    final light = AppTheme.light();
+    final regular = switch (page) {
+      null => Theme.of(context),
+      ReadingPage.paper => light,
+      ReadingPage.white => light.copyWith(
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: light.colorScheme.copyWith(surface: Colors.white),
+      ),
+    };
     final night = AppTheme.dark();
     final theme = active
         ? night.copyWith(
+            scaffoldBackgroundColor: canvas,
             colorScheme: night.colorScheme.copyWith(
               surface: canvas,
               onSurface: ink,

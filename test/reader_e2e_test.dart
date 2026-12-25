@@ -92,7 +92,7 @@ void main() {
     expect(playback.isPlaying, isFalse);
     expect(find.byKey(const Key('reader-editor')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('player-edit')));
+    await tapPlayerMenu(tester, 'edit');
     await tester.pumpAndSettle();
     final editor = find.byKey(const Key('reader-editor'));
     expect(
@@ -121,6 +121,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey(1.25)));
     await tester.pumpAndSettle();
     expect(playback.speed, 1.25);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     expect(library.books.single.text, editedText);
     expect(find.byType(PlayerScreen), findsOneWidget);
     await tester.tap(find.byKey(const Key('player-minimize')));
@@ -138,7 +140,7 @@ void main() {
     expect(playback.isPlaying, isTrue);
 
     // Export the full reading through the share sheet.
-    await tester.tap(find.byKey(const Key('player-export')));
+    await tapPlayerMenu(tester, 'export');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-share')));
     await tester.pumpAndSettle();
@@ -309,7 +311,7 @@ Cá cũng được khai thác qua nhiều cách chế biến như kho, nướng,
     expect(audio.resumeCalls, 1);
 
     // Export the generated audio to a file.
-    await tester.tap(find.byKey(const Key('player-export')));
+    await tapPlayerMenu(tester, 'export');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-files')));
     await tester.pumpAndSettle();

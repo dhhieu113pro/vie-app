@@ -52,23 +52,28 @@ class _PlaybackProgressState extends State<PlaybackProgress> {
       color: compact ? colors.onSurfaceVariant : p.outline,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final slider = Slider(
-      key: compact ? const Key('mini-seek') : null,
-      value: (_dragValue ?? value).clamp(0.0, 1.0),
-      onChangeStart: enabled ? (_) => _dragDuration = duration : null,
-      onChanged: enabled ? (value) => setState(() => _dragValue = value) : null,
-      onChangeEnd: enabled
-          ? (value) {
-              playback?.seek(at(value));
-              setState(() {
-                _dragValue = null;
-                _dragDuration = null;
-              });
-            }
-          : null,
-      activeColor: compact ? colors.onSurface : p.primary,
-      inactiveColor: p.outlineVariant,
-      semanticFormatterCallback: compact ? (value) => _clock(at(value)) : null,
+    // Its own node: Flutter's semantics break when the slider turns on or off
+    // behind an open sheet.
+    final slider = Semantics(
+      container: true,
+      child: Slider(
+        key: compact ? const Key('mini-seek') : null,
+        value: (_dragValue ?? value).clamp(0.0, 1.0),
+        onChangeStart: enabled ? (_) => _dragDuration = duration : null,
+        onChanged: enabled ? (value) => setState(() => _dragValue = value) : null,
+        onChangeEnd: enabled
+            ? (value) {
+                playback?.seek(at(value));
+                setState(() {
+                  _dragValue = null;
+                  _dragDuration = null;
+                });
+              }
+            : null,
+        activeColor: compact ? colors.onSurface : p.primary,
+        inactiveColor: p.outlineVariant,
+        semanticFormatterCallback: compact ? (value) => _clock(at(value)) : null,
+      ),
     );
 
     if (compact) {

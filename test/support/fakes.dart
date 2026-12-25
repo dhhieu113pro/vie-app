@@ -1,8 +1,9 @@
 import 'dart:io';
 
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:vie_app/services/cit_playback.dart';
 import 'package:vie_app/services/voice_clone.dart';
 import 'package:vie_app/services/library_store.dart';
@@ -262,4 +263,11 @@ class FakeCachedSynthesisClient extends FakeSynthesisClient
     String? voiceName,
     String? language,
   }) async => _cache[text];
+}
+
+/// Opens the player's menu and taps the item called `player-[item]`.
+Future<void> tapPlayerMenu(WidgetTester tester, String item) async {
+  await tester.tap(find.byKey(const Key('player-more')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('player-$item')));
 }

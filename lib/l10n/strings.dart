@@ -25,6 +25,22 @@ class AppStrings {
   String get onlineList => _t('onlineList');
   String get addDocument => _t('addDocument');
   String get add => _t('add');
+  String get closePlayer => _t('closePlayer');
+  String get previousSentence => _t('previousSentence');
+  String get nextSentence => _t('nextSentence');
+  String get readingDisplay => _t('readingDisplay');
+  String get pageColor => _t('pageColor');
+  String get pageWhite => _t('pageWhite');
+  String get pagePaper => _t('pagePaper');
+  String get pageDark => _t('pageDark');
+  String get textSize => _t('textSize');
+  String get sleepTimer => _t('sleepTimer');
+  String get sleepOff => _t('sleepOff');
+  String sleepMinutes(int minutes) =>
+      _t('sleepMinutes').replaceAll('{n}', '$minutes');
+  String get sleepChapterEnd => _t('sleepChapterEnd');
+  String get sleepPageEnd => _t('sleepPageEnd');
+  String get moreActions => _t('moreActions');
   String get newDocument => _t('newDocument');
   String get documentChapters => _vi ? 'Chương' : 'Chapters';
   String get documentPages => _vi ? 'Trang' : 'Pages';
@@ -176,6 +192,8 @@ class AppStrings {
   String get libraryNoText => _t('libraryNoText');
   String get libraryImportError => _t('libraryImportError');
   String get libraryEmpty => _t('libraryEmpty');
+  String deleteDocumentTitle(String title) =>
+      _t('deleteDocumentTitle').replaceAll('{title}', title);
   String get libraryDelete => _t('libraryDelete');
   String get libraryOpen => _t('libraryOpen');
   String get libraryChars => _t('libraryChars');
@@ -251,6 +269,12 @@ class AppStrings {
   String get untitledDocument => _t('untitledDocument');
   String get continueListening => _t('continueListening');
   String get importFile => _t('importFile');
+  String get importFileHint => _t('importFileHint');
+  String get pasteTextHint => _t('pasteTextHint');
+  String get writeText => _t('writeText');
+  String get writeTextHint => _t('writeTextHint');
+  String get nothingToPaste => _t('nothingToPaste');
+  String get moreVoices => _t('moreVoices');
   String get pasteText => _t('pasteText');
   String get saveAndPlay => _t('saveAndPlay');
   String get discardChanges => _t('discardChanges');
@@ -380,6 +404,21 @@ const Map<String, String> _enStrings = {
   'onlineList': 'List view',
   'addDocument': 'Add document',
   'add': 'Add',
+  'closePlayer': 'Back',
+  'previousSentence': 'Previous sentence',
+  'nextSentence': 'Next sentence',
+  'readingDisplay': 'Page and text',
+  'pageColor': 'Page colour',
+  'pageWhite': 'White',
+  'pagePaper': 'Paper',
+  'pageDark': 'Dark',
+  'textSize': 'Text size',
+  'sleepTimer': 'Sleep timer',
+  'sleepOff': 'Off',
+  'sleepMinutes': '{n} min',
+  'sleepChapterEnd': 'End of chapter',
+  'sleepPageEnd': 'End of page',
+  'moreActions': 'More',
   'newDocument': 'New document',
   'numberedDocument': 'Document',
   'editDocument': 'Edit document',
@@ -501,6 +540,7 @@ const Map<String, String> _enStrings = {
   'libraryNoText': 'No text found in this file',
   'libraryImportError': 'Could not import this file',
   'libraryEmpty': 'No documents yet',
+  'deleteDocumentTitle': 'Delete “{title}”?',
   'libraryDelete': 'Delete',
   'libraryOpen': 'Open',
   'libraryChars': 'characters',
@@ -555,7 +595,13 @@ const Map<String, String> _enStrings = {
   'copyDocument': 'Copy document text',
   'untitledDocument': 'Untitled document',
   'continueListening': 'Continue listening',
-  'importFile': 'Import file',
+  'importFile': 'Open a file',
+  'importFileHint': 'PDF, EPUB or TXT from your phone',
+  'pasteTextHint': 'Text you copied from another app',
+  'writeText': 'Write your own',
+  'writeTextHint': 'Start with an empty page',
+  'nothingToPaste': 'Copy some text first, then paste it here',
+  'moreVoices': 'Other engines',
   'pasteText': 'Paste text',
   'saveAndPlay': 'Save and play',
   'discardChanges': 'Discard unsaved changes?',
@@ -679,6 +725,21 @@ const Map<String, String> _viStrings = {
   'onlineList': 'Dạng danh sách',
   'addDocument': 'Thêm tài liệu',
   'add': 'Thêm',
+  'closePlayer': 'Quay lại',
+  'previousSentence': 'Câu trước',
+  'nextSentence': 'Câu sau',
+  'readingDisplay': 'Trang và chữ',
+  'pageColor': 'Màu trang',
+  'pageWhite': 'Trắng',
+  'pagePaper': 'Giấy',
+  'pageDark': 'Tối',
+  'textSize': 'Cỡ chữ',
+  'sleepTimer': 'Hẹn giờ ngủ',
+  'sleepOff': 'Tắt',
+  'sleepMinutes': '{n} phút',
+  'sleepChapterEnd': 'Hết chương',
+  'sleepPageEnd': 'Hết trang',
+  'moreActions': 'Thêm tùy chọn',
   'newDocument': 'Tài liệu mới',
   'numberedDocument': 'Tài liệu',
   'editDocument': 'Sửa tài liệu',
@@ -800,6 +861,7 @@ const Map<String, String> _viStrings = {
   'libraryNoText': 'Không tìm thấy văn bản trong tệp này',
   'libraryImportError': 'Không thể nhập tệp này',
   'libraryEmpty': 'Chưa có tài liệu',
+  'deleteDocumentTitle': 'Xóa “{title}”?',
   'libraryDelete': 'Xóa',
   'libraryOpen': 'Mở',
   'libraryChars': 'ký tự',
@@ -854,7 +916,13 @@ const Map<String, String> _viStrings = {
   'copyDocument': 'Sao chép văn bản',
   'untitledDocument': 'Tài liệu không có tiêu đề',
   'continueListening': 'Nghe tiếp',
-  'importFile': 'Nhập tệp',
+  'importFile': 'Mở tệp',
+  'importFileHint': 'PDF, EPUB hoặc TXT trong máy',
+  'pasteTextHint': 'Đoạn chữ bạn đã sao chép',
+  'writeText': 'Tự viết',
+  'writeTextHint': 'Bắt đầu với trang trống',
+  'nothingToPaste': 'Hãy sao chép văn bản trước rồi dán vào đây',
+  'moreVoices': 'Bộ đọc khác',
   'pasteText': 'Dán văn bản',
   'saveAndPlay': 'Lưu và phát',
   'discardChanges': 'Bỏ các thay đổi chưa lưu?',
